@@ -4,12 +4,12 @@ export default async function (view, _arg, alive) {
   const [prof, plan] = await Promise.all([api("/profile"), api("/strategy")]);
   if (!alive()) return;
   const set = Object.keys(prof).length > 0;
-  view.innerHTML = `<div class="page-head"><div><h1>Estrategia y perfil de inversor</h1><div class="sub">Inversión a largo plazo (5, 10, 15 y 20 años). Carteras modelo con hipótesis explícitas; no garantizan rendimientos.</div></div></div>
+  view.innerHTML = `<div class="page-head"><div><h1>Estrategia y perfil de inversor</h1><div class="sub">Perfil y carteras modelo para la parte estructural del patrimonio (1 a 30 años), con hipótesis explícitas; no garantizan rendimientos. Las oportunidades a corto y medio plazo se investigan en <a class="link" href="#/oportunidades">Oportunidades</a>.</div></div></div>
   <div class="card"><div class="card-head"><h2>Tu perfil</h2><div class="right">${set ? '<span class="badge green">Guardado</span>' : '<span class="badge amber">Pendiente</span>'}</div></div>
     <form id="pf" class="stack"><div class="form-grid">
       <label class="f">Presupuesto disponible (€)<input name="budget_eur" type="number" min="0" step="100" value="${esc(prof.budget_eur ?? "")}" placeholder="p. ej. 20000"></label>
       <label class="f">Aportación mensual (€)<input name="monthly_eur" type="number" min="0" step="10" value="${esc(prof.monthly_eur ?? "")}"></label>
-      <label class="f">Horizonte temporal (años)<select name="horizon_years">${[5, 10, 15, 20, 25, 30].map((y) => `<option ${+prof.horizon_years === y ? "selected" : ""}>${y}</option>`).join("")}</select></label>
+      <label class="f">Horizonte temporal (años)<select name="horizon_years">${[1, 2, 3, 5, 10, 15, 20, 25, 30].map((y) => `<option ${+prof.horizon_years === y ? "selected" : ""}>${y}</option>`).join("")}</select></label>
       <label class="f">Tolerancia al riesgo<select name="risk_tolerance">${["baja", "media", "alta"].map((r) => `<option ${prof.risk_tolerance === r ? "selected" : ""}>${r}</option>`).join("")}</select>
         <span class="help">Alta: aceptas caídas del 40-55 % sin vender.</span></label>
       <label class="f">Reserva de liquidez (€)<input name="liquidity_reserve_eur" type="number" min="0" step="100" value="${esc(prof.liquidity_reserve_eur ?? "")}"><span class="help">Dinero que no se invierte (emergencias).</span></label>

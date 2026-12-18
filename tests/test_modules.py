@@ -115,3 +115,20 @@ def test_noticias_feed_empresa_asocia_ticker_y_filtra_form4():
     assert news._feed_ticker("SEC EDGAR · BRK-B") == "BRK-B" and news._feed_ticker("Expansión") is None
     assert "4 - Statement of changes in beneficial ownership".upper().startswith(tuple(news.SEC_NOISE_FORMS))
     assert not "10-K - Annual report".upper().startswith(tuple(news.SEC_NOISE_FORMS))
+
+
+def test_dinero_real_desactivado_aunque_un_broker_lo_declare(demo_client):
+    from rim import brokers
+    from rim.brokers.base import Broker
+
+    class Falso(Broker):
+        name = "falso"
+        capabilities = {**Broker.capabilities, "place_orders": True}
+
+    brokers._REGISTRY["falso"] = Falso
+    try:
+        assert brokers.REAL_TRADING_ENABLED is False
+        assert brokers.get_broker("falso").capabilities["place_orders"] is False
+        assert brokers.status()["connected"] is False
+    finally:
+        del brokers._REGISTRY["falso"]

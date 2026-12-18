@@ -52,8 +52,7 @@ $lnk2.Save()
 Write-Ok "Accesos directos creados en el escritorio"
 
 if (Get-Command claude -ErrorAction SilentlyContinue) { Write-Ok "Claude Code detectado: el asistente usara tu sesion existente" }
-else { Write-Warn2 "Claude Code no esta en el PATH: el asistente usara Ollama o respuestas locales. Ver docs\GUIA.md" }
-try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:11434/api/tags" | Out-Null; Write-Ok "Ollama detectado (tareas auxiliares)" } catch { Write-Info "Ollama no detectado (opcional)" }
+else { Write-Warn2 "Claude Code no esta en el PATH: es la unica IA de la plataforma. Instalalo e inicia sesion (ver docs\GUIA.md)" }
 
 $a = Read-Host "  Iniciar automaticamente al encender sesion en Windows? (s/N)"
 if ($a -match "^[sS]") {

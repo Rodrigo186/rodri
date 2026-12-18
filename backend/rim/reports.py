@@ -43,9 +43,6 @@ def generate(kind: str = "diario") -> dict:
     pend = db.q("SELECT id,ticker,side,quantity FROM orders WHERE status='pendiente'")
     if pend:
         lines += ["## Órdenes pendientes de tu autorización"] + [f"- #{o['id']} {'compra' if o['side']=='buy' else 'venta'} {o['quantity']:g} {o['ticker']}" for o in pend] + [""]
-    narrative = llm.aux("Resume en 5 viñetas, en español, los puntos clave de este informe sin añadir datos nuevos:\n" + "\n".join(lines))
-    if narrative:
-        lines += ["## Resumen (generado por modelo local, verificar)", narrative, ""]
     lines += ["---", "_Este informe es informativo, no constituye asesoramiento financiero. Datos: Yahoo Finance, BCE, SEC EDGAR, FRED y fuentes RSS citadas._"]
     content = "\n".join(lines)
     title = f"Informe {kind} {date.today().isoformat()}"

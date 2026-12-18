@@ -37,6 +37,8 @@ export default async function (view, ticker, alive) {
         `<tr><td>${dt(t.date)}</td><td><span class="badge ${t.side === "buy" ? "green" : "red"}">${SIDE[t.side]}</span></td><td class="num">${qty(t.quantity)}</td><td class="num">${money(t.price, t.currency)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     </div>
   </div>
+  <div class="card" style="margin-top:16px" id="tech-card"><div class="card-head"><h2>Análisis técnico y riesgo/rentabilidad</h2><div class="right"><span class="badge">Corto · medio · largo plazo</span></div></div>
+    <div id="tech-box"><div class="skeleton" style="height:120px"></div></div></div>
   ${pr ? `<div class="card" style="margin-top:16px"><div class="card-head"><h2>Negocio, ventajas competitivas y riesgos</h2><div class="right"><span class="badge amber" title="${esc(pr.seed_note)}">Cualitativo · verificar</span></div></div>
     <div class="grid g3"><div><h4>Descripción</h4><p class="small">${esc(pr.description)}</p></div><div><h4>Ventaja competitiva</h4><p class="small">${esc(pr.moat)}</p><h4>Calidad del modelo</h4><p class="small">${esc(pr.quality)}</p></div>
     <div><h4>Riesgos</h4><ul class="small">${pr.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div></div>
@@ -109,6 +111,8 @@ export default async function (view, ticker, alive) {
   };
   view.querySelectorAll("#periods button").forEach((b) => b.onclick = () => { view.querySelectorAll("#periods button").forEach((x) => x.classList.toggle("on", x === b)); loadChart(b.dataset.p); });
   loadChart("1y").catch((e) => view.querySelector("#px").innerHTML = emptyState("No se pudo cargar el gráfico", e.message));
+  api(`/asset/${encodeURIComponent(i.ticker)}/technical`).then((tc) => { if (alive()) techRender(view.querySelector("#tech-box"), tc, q ? q.currency : ""); })
+    .catch((e) => view.querySelector("#tech-box").innerHTML = emptyState("No se pudo calcular", e.message));
 
   if (f.available) {
     const rows = f.table.slice(-10);
@@ -162,4 +166,39 @@ function aiHtml(research) {
   const a = research.find((r) => r.kind === "analisis_ia");
   if (!a) return emptyState("Sin análisis todavía", "Pulsa «Generar análisis actualizado». Usa tu Claude Code local (sin coste adicional).");
   return `<div class="meta" style="margin-bottom:8px">Generado ${dt(a.created_at, true)} · fuentes: ${esc(a.sources.join(", "))} · incertidumbre: ${esc(a.uncertainty)}</div><div class="md">${md(a.content)}</div>`;
+}
+
+
+function techRender(box, tc, ccy) {
+  if (!tc.available) { box.innerHTML = emptyState("Sin análisis técnico", tc.reason || ""); return; }
+  const x = tc.indicators, H = tc.horizons;
+  const ico = { pos: "▲", neg: "▼", neu: "•" };
+  box.innerHTML = `<div class="grid g2">
+    <div><div class="chart" id="tech-chart" style="height:260px"></div><div class="chart sm" id="rsi-chart" style="height:110px"></div></div>
+    <div><dl class="kv">
+      <dt>Media 50 / 200 sesiones</dt><dd>${money(x.sma50, ccy)} / ${money(x.sma200, ccy)}</dd>
+      <dt>RSI (14)</dt><dd>${num(x.rsi14, 0)}</dd><dt>MACD / señal</dt><dd>${num(x.macd, 2)} / ${num(x.macd_signal, 2)}</dd>
+      <dt>Bandas de Bollinger (20)</dt><dd>${money(x.bb_lower, ccy)} – ${money(x.bb_upper, ccy)}</dd>
+      <dt>Soporte / resistencia 60 sesiones</dt><dd>${money(x.support_60d, ccy)} / ${money(x.resistance_60d, ccy)}</dd>
+      <dt>Rentabilidad 1M · 3M · 12M</dt><dd><span class="${cls(x.ret_1m)}">${pct(x.ret_1m, 1, true)}</span> · <span class="${cls(x.ret_3m)}">${pct(x.ret_3m, 1, true)}</span> · <span class="${cls(x.ret_12m)}">${pct(x.ret_12m, 1, true)}</span></dd>
+      <dt>Volatilidad anual (20 ses. / 1 año)</dt><dd>${pct(x.vol_20d, 1)} / ${pct(x.vol_1y, 1)}</dd>
+      <dt>Desde máximo / mínimo 52 sem.</dt><dd><span class="${cls(x.from_high_52w)}">${pct(x.from_high_52w, 1, true)}</span> / <span class="${cls(x.from_low_52w)}">${pct(x.from_low_52w, 1, true)}</span></dd>
+      <dt>Caída máxima último año</dt><dd class="neg">${pct(x.max_drawdown_1y, 1)}</dd></dl>
+      <h4 style="margin-top:12px">Lectura de los indicadores</h4><ul class="small" style="list-style:none;padding:0">${tc.signals.map((s) => `<li><span class="${s.type === "pos" ? "pos" : s.type === "neg" ? "neg" : "muted"}">${ico[s.type]}</span> ${esc(s.text)}</li>`).join("")}</ul></div></div>
+  <h4 style="margin-top:14px">Riesgo / rentabilidad histórica por horizonte</h4>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Horizonte</th><th class="num">Peor 10 % (P10)</th><th class="num">Mediana</th><th class="num">Mejor 10 % (P90)</th><th class="num">Prob. de pérdida</th><th class="num">Pérdida media en el peor 10 %</th><th class="num">P90 / |P10|</th><th class="num">Muestras</th></tr></thead><tbody>
+    ${["corto", "medio", "largo"].map((k) => { const h = H[k]; return h && h.samples ? `<tr><td>${esc(h.label)}</td><td class="num neg">${pct(h.p10, 1, true)}</td><td class="num ${cls(h.p50)}">${pct(h.p50, 1, true)}</td>
+      <td class="num pos">${pct(h.p90, 1, true)}</td><td class="num">${pct(h.prob_loss, 0)}</td><td class="num neg">${pct(h.expected_shortfall_10, 1)}</td><td class="num">${num(h.reward_risk, 2)}</td><td class="num">${h.samples}</td></tr>`
+      : `<tr><td>${esc((h && h.label) || k)}</td><td colspan="7" class="muted">Histórico insuficiente</td></tr>`; }).join("")}</tbody></table></div>
+  <div class="xs muted" style="margin-top:6px">${esc(tc.note)} Distribución de rentabilidades pasadas en ventanas solapadas (${tc.sessions} cierres desde ${dt(tc.since)}); no es una previsión.</div>`;
+  const S = tc.series;
+  chart(box.querySelector("#tech-chart"), { grid: { left: 8, right: 12, top: 26, bottom: 8, containLabel: true }, legend: { top: 0, textStyle: { color: cssVar("--text-2"), fontSize: 11 } },
+    tooltip: { trigger: "axis", valueFormatter: (v) => money(v, ccy) }, xAxis: { type: "category", data: S.dates, ...axis({ splitLine: { show: false } }) }, yAxis: { type: "value", scale: true, ...axis() },
+    series: [{ name: "Precio", type: "line", showSymbol: false, data: S.close, lineStyle: { width: 1.6, color: cssVar("--accent") }, itemStyle: { color: cssVar("--accent") } },
+      { name: "Media 50", type: "line", showSymbol: false, data: S.sma50, lineStyle: { width: 1.1, color: cssVar("--text-2") }, itemStyle: { color: cssVar("--text-2") } },
+      { name: "Media 200", type: "line", showSymbol: false, data: S.sma200, lineStyle: { width: 1.1, type: "dashed", color: cssVar("--muted") }, itemStyle: { color: cssVar("--muted") } }] });
+  chart(box.querySelector("#rsi-chart"), { grid: { left: 8, right: 26, top: 8, bottom: 8, containLabel: true }, tooltip: { trigger: "axis", valueFormatter: (v) => num(v, 0) },
+    xAxis: { type: "category", data: S.dates, show: false }, yAxis: { type: "value", min: 0, max: 100, interval: 30, ...axis() },
+    series: [{ name: "RSI 14", type: "line", showSymbol: false, data: S.rsi14, lineStyle: { width: 1.2, color: cssVar("--text-2") }, itemStyle: { color: cssVar("--text-2") },
+      markLine: { silent: true, symbol: "none", lineStyle: { color: cssVar("--muted"), type: "dashed" }, label: { color: cssVar("--muted"), fontSize: 10 }, data: [{ yAxis: 70 }, { yAxis: 30 }] } }] });
 }

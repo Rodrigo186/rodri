@@ -1,9 +1,11 @@
 # Guía de uso — Rodrigo Investment Management
 
 ## 1. Qué es y qué no es
-- Es una aplicación web **local** (solo en tu ordenador, `127.0.0.1`) para seguir tu cartera, investigar empresas
-  y ETF, leer noticias, simular estrategias, medir riesgos y **preparar** operaciones para que tú las apruebes.
-- **No** es un bróker ni ejecuta operaciones por sí sola. **No** funciona 24/7: las tareas automáticas solo
+- Es una aplicación web **local** (solo en tu ordenador, `127.0.0.1`) para **investigar y evaluar oportunidades de
+  inversión a corto (1-3 meses), medio (3-12 meses) y largo plazo** en acciones y ETF: análisis fundamental y técnico,
+  noticias, tendencias, comparación de alternativas, relación riesgo/rentabilidad y simulación de carteras.
+- **No** es un bróker. **No hay ningún banco, bróker ni aplicación financiera conectado** y las **operaciones con
+  dinero real están desactivadas** en el código (`REAL_TRADING_ENABLED = False`). Las órdenes son propuestas de estudio. **No** funciona 24/7: las tareas automáticas solo
   se ejecutan mientras el ordenador está encendido y la aplicación iniciada. Al volver a arrancar, recupera las
   tareas pendientes.
 - Los análisis son orientativos, con fecha, fuentes e incertidumbre. No hay garantías de rentabilidad.
@@ -42,26 +44,33 @@ Desde el móvil o la tableta: solo si estás en el mismo ordenador o con el acce
   hora de la última sincronización.
 - **Cartera**: tabla ordenable, buscable y filtrable; gráficos por empresa, sector, país, divisa y tipo de activo.
 - **Activo** (clic en un ticker): cotización, gráfico 1D–máx. con zoom y tus compras/ventas marcadas, tu inversión,
-  fundamentales SEC, dividendos, resultados, noticias, análisis IA, riesgos, escenarios y competidores.
+  **análisis técnico** (medias 50/200, RSI, MACD, Bollinger, soportes/resistencias, volatilidad, máximos de 52 semanas),
+  **riesgo/rentabilidad histórica** a 1 mes, 6 meses y 1 año (peor 10 %, mediana, mejor 10 %, probabilidad de pérdida),
+  fundamentales SEC, dividendos, resultados, noticias, análisis de Claude por horizonte, escenarios y competidores.
 - **Noticias**: categorías (mis inversiones, investigando, tecnología, IA, economía mundial, mercados) y panel macro.
   El «impacto posible» es siempre una **estimación**.
-- **Oportunidades**: universo de seguimiento con calidad, crecimiento, valoración y escenarios.
+- **Oportunidades**: universo de seguimiento con pestañas **Corto / Medio / Largo**: puntuación 0-10 por horizonte
+  (criterios visibles en la ficha), rentabilidad 3M/12M, RSI, volatilidad, P10/P90 histórico, calidad y valoración.
+  Selecciona varias filas y pulsa «Comparar». Son filtros para priorizar la investigación, no recomendaciones.
 - **Estrategia**: tu perfil y comparación de carteras conservadora / equilibrada / agresiva con % y €.
-- **Simulador**: capital inicial, aportación mensual, años, rentabilidad, inflación y comisiones. **Simulado ≠ real.**
-- **Operaciones**: preparar, revisar, aprobar, rechazar y registrar órdenes (ver apartado 6).
+- **Simulador**: proyección con capital inicial, aportación mensual, años, rentabilidad, inflación y comisiones, y
+  **simulación histórica de una cartera** (pesos libres, rebalanceo anual opcional, rentabilidad anualizada, volatilidad,
+  caída máxima y resultado por año). **Simulado ≠ real**: sin dividendos, impuestos ni comisiones.
+- **Operaciones**: preparar, revisar, aprobar, rechazar y registrar órdenes propuestas (ver apartado 6). Dinero real desactivado.
 - **Riesgos**: concentración, sectores, divisas, correlación, volatilidad, VaR, crisis, fiscalidad, límites,
   modo solo lectura y parada de emergencia.
 - **Asistente**, **Informes**, **Equipo** (agentes y tareas), **Movimientos** (alta manual e importación CSV), **Ajustes**.
 
-## 5. Conexión con tu bróker («Portfolio»)
-No se ha encontrado ninguna integración oficial de «Portfolio» accesible desde este sistema, por lo que **no hay
-lectura automática de saldo ni envío de órdenes**. Lo que sí funciona:
+## 5. Brókeres y aplicaciones financieras
+**De momento no hay ninguna conexión** (decisión del titular). La arquitectura está preparada: cada bróker futuro
+será un adaptador en `backend/rim/brokers/` que declara sus capacidades reales; aun así, mientras
+`REAL_TRADING_ENABLED = False`, ningún adaptador puede enviar órdenes. Mientras tanto, si quieres seguir una cartera:
 - **Importar CSV** (Movimientos → Importar): descarga la plantilla, o usa el CSV de tu bróker si las columnas se
   parecen. Se aceptan nombres en español o inglés, números `1.234,56` o `1234.56` y fechas `dd/mm/aaaa` o `aaaa-mm-dd`.
   Columnas: `fecha, tipo (compra/venta/dividendo/aportacion/retirada/comision), ticker, nombre, cantidad, precio,
   divisa, cambio_eur, comisiones_eur, importe_eur, id_externo, nota`. Las filas repetidas se ignoran.
 - **Alta manual** de compras, ventas, aportaciones y retiradas.
-Si tu plataforma ofrece API oficial o exportación, indícalo y se podrá añadir un adaptador en `backend/rim/brokers/`.
+Cuando decidas qué plataformas conectar, se añadirá el adaptador correspondiente (lectura primero; operar requerirá tu autorización expresa).
 
 ## 6. Órdenes: cómo se protege tu dinero
 1. Se prepara la orden (tú o un agente). Antes de crearla se muestra: activo, tipo, acciones, precio, total,
@@ -71,8 +80,9 @@ Si tu plataforma ofrece API oficial o exportación, indícalo y se podrá añadi
    de emergencia.
 3. Aprobación: tu contraseña + escribir la frase `APROBAR <número>`. Se revalida todo y se bloquea si el precio
    se ha movido más de un 5 %. Las órdenes caducan a las 72 h.
-4. Con el bróker manual, la orden aprobada queda «Aprobada – ejecutar manualmente». La ejecutas tú en tu bróker y
-   registras el precio real con «Registrar ejecución». La plataforma **nunca** dice que se ha ejecutado si no lo has registrado.
+4. Sin bróker conectado, la orden aprobada queda «Aprobada – ejecutar manualmente»: la plataforma no envía nada. Si
+   decides operar, lo haces tú en tu bróker y registras el precio real con «Registrar ejecución». La plataforma
+   **nunca** dice que se ha ejecutado si no lo has registrado.
 Todo queda en el registro de auditoría encadenado (Ajustes → Auditoría).
 
 ## 7. Datos y fuentes (gratuitas)
@@ -86,15 +96,20 @@ Todo queda en el registro de auditoría encadenado (Ajustes → Auditoría).
 Las fuentes no oficiales pueden cambiar o limitar el acceso; el diagnóstico lo detecta. Las frecuencias se
 ajustan en **Equipo**, con mínimos para no abusar de los servicios gratuitos.
 
-## 8. Asistente IA y Claude Code
-- El chat de la plataforma usa **tu Claude Code ya instalado** (`claude -p`, sin herramientas por defecto) con tu
-  suscripción existente; no se compra acceso a API y se elimina `ANTHROPIC_API_KEY` del entorno para no generar cargos.
-  Si Claude Code no está disponible, usa **Ollama** (modelos locales gratuitos) y, si tampoco, respuestas locales basadas en tus datos.
-- Ollama (opcional): instala desde ollama.com y ejecuta `ollama pull llama3.2:3b` (o `qwen2.5:7b` si tu equipo lo permite).
-- Para investigación profunda, abre Claude Code en la carpeta del proyecto: `CLAUDE.md` le asigna el papel de
-  director de inversiones, con agentes en `.claude/agents/` y skills revisadas en `.claude/skills/`. Ejemplos:
-  `/investment-research ASML`, `/quality-screen NVDA MSFT`, `/portfolio-review`, `/scenario-analyzer "El BCE baja tipos"`.
-  Usan `python scripts/rim_cli.py ...` para leer tus datos locales.
+## 8. Claude Code (única IA)
+- La única inteligencia artificial es **tu Claude Code ya instalado**, con tu suscripción actual: sin claves de API ni
+  costes adicionales (se elimina `ANTHROPIC_API_KEY` del entorno al llamarlo). No se usa Ollama ni otros modelos.
+  Si Claude Code no está disponible, la plataforma solo muestra cálculos locales (sin IA).
+- En la plataforma: **Asistente IA** (chat con el contexto de tu cartera) y «Generar análisis actualizado» en cada activo
+  (análisis por horizonte con fundamentales, técnico y riesgo/rentabilidad). En Ajustes puedes permitir que use las
+  skills instaladas (solo lectura).
+- Para investigación profunda abre Claude Code en la carpeta del proyecto: `CLAUDE.md` le da el papel de director de
+  inversiones, con 10 agentes (`.claude/agents/`) y 19 skills revisadas (`.claude/skills/`). Ejemplos:
+  - «Busca las 3 mejores oportunidades a medio plazo del universo y compáralas»
+  - «Analiza NVDA a corto plazo con análisis técnico y riesgo de pérdida»
+  - «Simula una cartera 50 % VWCE, 25 % MSFT, 25 % ASML a 5 años y compárala con 100 % VWCE»
+  - `/investment-research ASML`, `/quality-screen NVDA MSFT`, `/earnings-review AAPL`, `/scenario-analyzer "El BCE baja tipos"`
+  Usan `python scripts/rim_cli.py …` (oportunidades, tecnico, comparar, backtest, fundamentales, noticias…).
 
 ## 9. Acceso remoto privado (propuesta — NO activado)
 Recomendación: **Tailscale** (plan personal gratuito) o **WireGuard** propio.

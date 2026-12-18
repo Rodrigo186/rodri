@@ -50,7 +50,6 @@ def run(network: bool = False) -> dict:
         "La SEC exige identificarse; configúralo en Ajustes" if not db.get_setting("sec_contact") else "")
     st = llm.status()
     add("IA", "Claude Code (CLI) instalado", bool(st["claude_cli"]), st["claude_cli"] or "no encontrado en PATH")
-    add("IA", "Ollama (modelos locales)", bool(st["ollama_models"]), ", ".join(st["ollama_models"]) or "no disponible en 127.0.0.1:11434")
     add("Bróker", "Integración Portfolio", False,
         "No hay API oficial conectada: modo manual + importación CSV. Las órdenes aprobadas se ejecutan a mano en tu bróker.")
     jobs = db.q("SELECT name,last_status,last_run FROM jobs")

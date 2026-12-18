@@ -1,12 +1,11 @@
 # Rodrigo Investment Management
 
-Plataforma **privada y local** de investigación y gestión de inversiones a largo plazo, dirigida con Claude Code.
+Plataforma **privada y local** de investigación financiera para identificar y evaluar oportunidades de inversión a corto, medio y largo plazo (análisis fundamental y técnico, noticias, riesgo/rentabilidad y simulación de carteras), dirigida con Claude Code como única IA.
 Coste: 0 € (código abierto y fuentes de datos gratuitas). Funciona en `http://127.0.0.1:8765` y no se publica en Internet.
 
-> **Importante.** No hay conexión automática con un bróker: no existe una API oficial de «Portfolio» disponible
-> para este sistema. La cartera se carga con movimientos manuales o importando el CSV que exporta tu bróker.
-> Ninguna orden se envía sola: la plataforma prepara, revisa y registra; la ejecución real la haces tú en tu
-> bróker tras aprobarla expresamente. Nada de esto es asesoramiento financiero ni garantiza rentabilidades.
+> **Importante.** No hay ningún banco, bróker ni aplicación financiera conectado y las operaciones con dinero real
+> están desactivadas en el código. La arquitectura de adaptadores de bróker está preparada para el futuro.
+> Nada de esto es asesoramiento financiero ni garantiza rentabilidades.
 
 ## Inicio rápido (Windows)
 1. Descarga o clona el repositorio en una carpeta propia (p. ej. `C:\RIM`).

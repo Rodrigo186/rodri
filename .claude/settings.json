@@ -11,6 +11,9 @@
       "Bash(python scripts/rim_cli.py perfil*)",
       "Bash(python scripts/rim_cli.py estrategia*)",
       "Bash(python scripts/rim_cli.py simular*)",
+      "Bash(python scripts/rim_cli.py backtest*)",
+      "Bash(python scripts/rim_cli.py comparar*)",
+      "Bash(python scripts/rim_cli.py tecnico*)",
       "Bash(python scripts/diagnose.py*)",
       "Bash(python -m pytest*)"
     ],

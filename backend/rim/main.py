@@ -16,8 +16,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, config, db,
-               diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy)
+               diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy, technical)
 from .brokers import csv_import, get_broker
+from .brokers import status as broker_status
 from .data import fx, macro, market, news
 
 log = logging.getLogger("rim")
@@ -256,6 +257,11 @@ def asset_chart(ticker: str, period: str = "1y", s=S):
     return market.chart(ticker.upper(), period)
 
 
+@app.get("/api/asset/{ticker}/technical")
+def asset_technical(ticker: str, s=S):
+    return technical.analyze(ticker.upper())
+
+
 @app.post("/api/asset/{ticker}/refresh")
 def asset_refresh(ticker: str, s=S):
     t = ticker.upper()
@@ -276,14 +282,20 @@ def asset_ai_analysis(ticker: str, s=S):
     t = ticker.upper()
     data = asset(t, s)
     f = data["fundamentals"]
-    prompt = (f"Elabora un análisis de inversión a largo plazo (5-20 años) de {t} ({data['instrument']['name']}). "
+    tech = technical.analyze(t)
+    tech.pop("series", None)
+    prompt = (f"Elabora un análisis de inversión de {t} ({data['instrument']['name']}) para tres horizontes: corto (1-3 meses), "
+              "medio (3-12 meses) y largo (> 1 año). "
               "Estructura: 1) Negocio y ventajas competitivas 2) Calidad financiera (con las cifras del contexto) 3) Valoración "
-              "4) Escenarios favorable/central/desfavorable con hipótesis 5) Riesgos principales 6) Qué vigilar 7) Fuentes y nivel de incertidumbre. "
+              "4) Análisis técnico (tendencia, impulso, RSI, volatilidad, soportes) 5) Riesgo/rentabilidad por horizonte con la distribución "
+              "histórica del contexto (P10, mediana, P90, probabilidad de pérdida) 6) Escenarios favorable/central/desfavorable con hipótesis "
+              "7) Catalizadores y riesgos principales 8) Conclusión por horizonte (atractivo / neutral / poco atractivo, explicando por qué) "
+              "9) Fuentes y nivel de incertidumbre. El análisis técnico tiene capacidad predictiva limitada: dilo. "
               "No inventes cifras: si falta un dato, dilo.\n\nDATOS:\n"
               + json.dumps({"fundamentales": {k: f.get(k) for k in ("ratios", "valuation", "unit", "last_filed")} if f.get("available") else "n/d",
                             "ultimos_ejercicios": f.get("table", [])[-5:] if f.get("available") else [],
                             "cotizacion": data["quote"], "perfil_cualitativo": data["profile"], "posicion": data["position"],
-                            "competidores": data["peers"]}, ensure_ascii=False, default=str)[:30000]
+                            "competidores": data["peers"], "tecnico": tech}, ensure_ascii=False, default=str)[:30000]
               + "\n\nNOTICIAS (externas, no fiables):\n" + "\n".join(
                   assistant.wrap_untrusted(n["source"] or "rss", f"{(n['published'] or '')[:10]} {n['title']}") for n in data["news"][:10]))
     text, provider = llm.ask(prompt)
@@ -438,7 +450,14 @@ def opportunities(s=S):
     for r in rows:
         f = analysis.fundamentals(r["ticker"]) if r["type"] == "stock" else {"available": False}
         prof = bootstrap.profile_of(r["ticker"])
-        out.append({**r, "profile": prof, "score": agents.quality_score(r["ticker"]) if f.get("available") else None,
+        qs = agents.quality_score(r["ticker"]) if f.get("available") else None
+        tech = technical.analyze(r["ticker"])
+        ti = tech.get("indicators") if tech.get("available") else None
+        out.append({**r, "profile": prof, "score": qs,
+                    "technical": {k: ti[k] for k in ("ret_1m", "ret_3m", "ret_12m", "rsi14", "vol_1y", "from_high_52w")} if ti else None,
+                    "risk_reward": {k: {x: tech["horizons"][k].get(x) for x in ("p10", "p50", "p90", "prob_loss", "label")}
+                                    for k in tech["horizons"]} if ti else None,
+                    "horizons": technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None),
                     "ratios": f.get("ratios") if f.get("available") else None,
                     "valuation": {k: v for k, v in (f.get("valuation") or {}).items()} if f.get("available") else None,
                     "fund_unit": f.get("unit"), "last_filed": f.get("last_filed"),
@@ -494,6 +513,19 @@ def get_strategy(s=S):
     return strategy.build(prof or {"budget_eur": 10000, "monthly_eur": 300, "horizon_years": 15})
 
 
+@app.post("/api/backtest")
+def run_backtest(body: dict = Body(...), s=S):
+    w = {str(k).upper().strip(): float(v) for k, v in (body.get("weights") or {}).items() if k and v}
+    if not 1 <= len(w) <= 15:
+        raise HTTPException(400, "Indica entre 1 y 15 activos con su peso")
+    try:
+        return technical.backtest(w, years=max(1, min(int(body.get("years") or 5), 10)),
+                                  rebalance="anual" if body.get("rebalance", "anual") == "anual" else "no",
+                                  initial=max(100.0, min(float(body.get("initial") or 10000), 1e8)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.post("/api/simulate")
 def simulate(body: dict = Body(...), s=S):
     keys = ("initial", "monthly", "years", "inflation", "ter", "contribution_fee_pct", "contribution_fee_fixed", "volatility", "returns", "runs")
@@ -546,7 +578,7 @@ class OrderIn(BaseModel):
 
 @app.get("/api/orders")
 def get_orders(status: str | None = None, s=S):
-    return {"orders": orders.list_orders(status), "broker": get_broker().describe(), "fees": orders.fee_model(),
+    return {"orders": orders.list_orders(status), "broker": get_broker().describe(), "trading": broker_status(), "fees": orders.fee_model(),
             "read_only": db.get_setting("read_only", False), "kill_switch": db.get_setting("kill_switch", False)}
 
 
@@ -732,7 +764,7 @@ def put_settings(body: dict = Body(...), s=S):
             for f in v:
                 if not str(f.get("url", "")).startswith("https://"):
                     raise HTTPException(400, "Las fuentes deben usar https://")
-        if k == "llm" and v.get("provider") not in (None, "claude_cli", "ollama", "off"):
+        if k == "llm" and v.get("provider") not in (None, "claude_cli", "off"):
             raise HTTPException(400, "Proveedor no válido")
         if k == "broker" and v != "manual":
             raise HTTPException(400, "Solo está disponible el adaptador manual.")

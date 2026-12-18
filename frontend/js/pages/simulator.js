@@ -1,4 +1,4 @@
-import { api, esc, eur, pct, chart, axis, cssVar, busy } from "../core.js";
+import { api, esc, eur, pct, num, chart, axis, cssVar, busy, toast, emptyState } from "../core.js";
 
 export default async function (view) {
   view.innerHTML = `<div class="page-head"><div><h1>Simulador de inversiones <span class="sim-tag">SIMULACIÓN</span></h1>
@@ -27,7 +27,15 @@ export default async function (view) {
         <button class="btn primary" style="justify-content:center">Simular</button>
         <div class="xs muted">Rentabilidades nominales anuales antes de impuestos. Referencia histórica aproximada (no garantizada): renta variable global 5-8 %, renta fija 2-4 %, monetario ≈ tipo del BCE.</div>
       </form></div>
-  </div>`;
+  </div>
+  <div class="card" style="margin-top:16px"><div class="card-head"><h2>Simulación histórica de una cartera <span class="sim-tag">SIMULACIÓN</span></h2></div>
+    <form id="bt" class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap">
+      <label class="f" style="flex:2;min-width:260px">Activos y pesos<input name="w" value="VWCE.DE:60, AAPL:20, IBE.MC:20" placeholder="TICKER:peso, TICKER:peso"><span class="help">Tickers de tu universo (con históricos sincronizados). Los pesos se normalizan.</span></label>
+      <label class="f" style="width:110px">Años<input name="years" type="number" min="1" max="10" value="5"></label>
+      <label class="f" style="width:140px">Capital (€)<input name="initial" type="number" min="100" value="10000"></label>
+      <label class="f" style="width:170px">Rebalanceo<select name="reb"><option value="anual">Anual</option><option value="no">Sin rebalanceo</option></select></label>
+      <button class="btn primary">Simular con precios históricos</button></form>
+    <div id="bt-out" style="margin-top:12px"></div></div>`;
   let data = null, mode = "nom", c = null;
   const draw = () => {
     if (!data) return;
@@ -66,4 +74,22 @@ export default async function (view) {
   try { const p = await api("/profile"); const f = view.querySelector("#f");
     if (p.budget_eur) f.initial.value = Math.max(0, (+p.budget_eur) - (+p.liquidity_reserve_eur || 0)); if (p.monthly_eur) f.monthly.value = p.monthly_eur; if (p.horizon_years) f.years.value = p.horizon_years; } catch (e) {}
   run(null);
+  const bt = view.querySelector("#bt");
+  bt.onsubmit = (e) => { e.preventDefault(); busy(bt.querySelector("button"), async () => {
+    const weights = {}; bt.w.value.split(",").map((s) => s.trim()).filter(Boolean).forEach((s) => { const [k, v] = s.split(":"); weights[k.trim().toUpperCase()] = parseFloat((v || "1").replace(",", ".")) || 0; });
+    const r = await api("/backtest", { method: "POST", body: { weights, years: +bt.years.value, initial: +bt.initial.value, rebalance: bt.reb.value } });
+    const out = view.querySelector("#bt-out");
+    if (!r.available) { out.innerHTML = emptyState("No se puede simular", r.reason || ""); return; }
+    out.innerHTML = `<div class="grid g4"><div class="card kpi"><div class="label">Valor final simulado</div><div class="value">${eur(r.final, 0)}</div><div class="hint">desde ${eur(r.initial, 0)} · ${esc(r.start)} → ${esc(r.end)}</div></div>
+      <div class="card kpi"><div class="label">Rentabilidad anualizada</div><div class="value">${pct(r.cagr, 1, true)}</div><div class="hint">total ${pct(r.total_return, 1, true)}</div></div>
+      <div class="card kpi"><div class="label">Volatilidad anual</div><div class="value">${pct(r.volatility, 1)}</div><div class="hint">rentab./volat. ${num(r.sharpe_like, 2)}</div></div>
+      <div class="card kpi"><div class="label">Caída máxima</div><div class="value neg">${pct(r.max_drawdown, 1)}</div><div class="hint">peor caída desde un máximo</div></div></div>
+      <div class="chart" id="bt-chart" style="margin-top:10px"></div>
+      <div class="small" style="margin-top:6px">Por año: ${r.yearly.map((y) => `${esc(y.year)} <span class="${y.return >= 0 ? "pos" : "neg"}">${pct(y.return, 1, true)}</span>`).join(" · ")}</div>
+      ${r.period_note ? `<div class="notice warn small" style="margin-top:8px">${esc(r.period_note)}</div>` : ""}
+      <div class="xs muted" style="margin-top:6px">${esc(r.note)} Pesos: ${Object.entries(r.weights).map(([k, v]) => `${esc(k)} ${pct(v, 0)}`).join(", ")}.</div>`;
+    chart(out.querySelector("#bt-chart"), { grid: { left: 8, right: 12, top: 14, bottom: 8, containLabel: true }, tooltip: { trigger: "axis", valueFormatter: (v) => eur(v, 0) },
+      xAxis: { type: "time", ...axis({ splitLine: { show: false } }) }, yAxis: { type: "value", scale: true, ...axis() },
+      series: [{ type: "line", showSymbol: false, data: r.curve, lineStyle: { width: 1.8, color: cssVar("--accent") }, itemStyle: { color: cssVar("--accent") } }] });
+  }); };
 }

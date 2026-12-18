@@ -133,7 +133,7 @@ def chat(question: str, provider: str | None = None) -> dict:
                 answer += f"\n\n_La IA no estaba disponible ({str(e)[:160]}); respuesta calculada localmente._"
         else:
             answer = (f"No he podido consultar a la IA: {str(e)[:300]}\n\nComprueba en Ajustes → Inteligencia artificial que Claude Code "
-                      "está instalado e iniciado en este equipo, o que Ollama está en marcha. Mientras tanto puedes preguntar "
+                      "está instalado y con la sesión iniciada en este equipo. Mientras tanto puedes preguntar "
                       "«¿Cómo está mi cartera?» o «¿Qué riesgos tiene mi cartera?», que se responden localmente.")
             used = "error"
     db.run("INSERT INTO chat(ts,role,content,provider) VALUES(?,?,?,?)", (audit.now_iso(), "assistant", answer, used))

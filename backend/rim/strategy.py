@@ -98,7 +98,7 @@ def build(profile: dict) -> dict:
             lines.append({"class": cls, "class_name": ASSET_CLASSES[cls]["name"], "weight": w, "amount_eur": investable * w,
                           "monthly_eur": monthly * w, "vehicle": v, "alternatives": VEHICLES[cls][1:]})
         horizons = {}
-        for y in sorted({5, 10, 15, 20, horizon}):
+        for y in sorted({1, 3, 5, 10, 20, horizon}):
             horizons[y] = {}
             for i, name in enumerate(("desfavorable", "central", "favorable")):
                 r = [st["ret_desfavorable"], st["ret_central"], st["ret_favorable"]][i]
@@ -119,6 +119,9 @@ def build(profile: dict) -> dict:
                        "regulada. La decisión final es tuya.")
     out["disclaimer"] = ("Hipótesis a largo plazo, nominales en EUR, antes de impuestos, basadas en primas de riesgo "
                          "históricas aproximadas. No garantizan rendimientos. Verifica cada vehículo en su KID.")
+    if horizon < 3:
+        out["fit_note"] += (" Con horizontes inferiores a 3 años la renta variable puede no recuperarse de una caída: el dinero "
+                            "que vayas a necesitar en ese plazo encaja mejor en monetario o renta fija a corto.")
     return out
 
 

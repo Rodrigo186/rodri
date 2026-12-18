@@ -10,6 +10,7 @@ export default async function (view, _arg, alive) {
   const blocked = d.kill_switch || d.read_only;
   view.innerHTML = `<div class="page-head"><div><h1>Gestión de operaciones</h1><div class="sub">Preparación, revisión y autorización de órdenes. Solo contado: sin apalancamiento ni derivados.</div></div>
     <div class="actions"><button class="btn" id="rebal">Proponer rebalanceo</button><button class="btn primary" id="new" ${blocked ? "disabled" : ""}>Nueva orden</button></div></div>
+  ${d.trading && !d.trading.real_trading_enabled ? `<div class="notice" style="margin-bottom:14px"><b>Operaciones con dinero real desactivadas.</b> ${esc(d.trading.message)}</div>` : ""}
   ${d.kill_switch ? '<div class="notice red" style="margin-bottom:14px">Parada de emergencia activa: no se pueden preparar ni aprobar órdenes.</div>' : d.read_only ? '<div class="notice warn" style="margin-bottom:14px">Modo solo lectura activo (Ajustes y seguridad).</div>' : ""}
   <div class="grid g-main">
     <div class="card"><div class="card-head"><h2>Órdenes</h2><div class="right"><div class="tabs" id="flt"><button data-s="activas" class="on">Activas</button><button data-s="todas">Historial</button></div></div></div>

@@ -16,14 +16,12 @@ export default async function (view, _arg, alive) {
         <div class="xs muted">Sesiones de 12 h, cookie HttpOnly/SameSite=Strict, protección CSRF y bloqueo tras 5 intentos fallidos. El servidor rechaza peticiones con un Host distinto de localhost.</div></div></div>
     <div class="card"><div class="card-head"><h2>Inteligencia artificial</h2></div>
       <div class="form-grid" style="grid-template-columns:1fr 1fr">
-        <label class="f">Proveedor del asistente<select id="l-p"><option value="claude_cli" ${L.provider === "claude_cli" ? "selected" : ""}>Claude Code (tu sesión)</option><option value="ollama" ${L.provider === "ollama" ? "selected" : ""}>Ollama (local)</option><option value="off" ${L.provider === "off" ? "selected" : ""}>Desactivado</option></select></label>
+        <label class="f">Proveedor del asistente<select id="l-p"><option value="claude_cli" ${L.provider === "claude_cli" ? "selected" : ""}>Claude Code (tu sesión)</option><option value="off" ${L.provider === "off" ? "selected" : ""}>Desactivado</option></select></label>
         <label class="f">Modelo de Claude (opcional)<input id="l-m" value="${esc(L.claude_model)}" placeholder="Por defecto de tu plan"></label>
-        <label class="f">URL de Ollama<input id="l-ou" value="${esc(L.ollama_url)}"></label><label class="f">Modelo de Ollama<input id="l-om" value="${esc(L.ollama_model)}"></label>
-        <label class="f">Tareas auxiliares (resúmenes)<select id="l-a"><option value="ollama" ${L.aux_provider === "ollama" ? "selected" : ""}>Ollama si está disponible</option><option value="off" ${L.aux_provider !== "ollama" ? "selected" : ""}>Desactivadas</option></select></label>
         <label class="f">Tiempo máximo (s)<input type="number" id="l-t" value="${L.timeout_s}"></label></div>
       <label class="row" style="margin-top:10px"><span class="switch"><input type="checkbox" id="l-s" ${L.claude_skills ? "checked" : ""}><span></span></span><div><b>Permitir a Claude usar las skills instaladas</b><div class="xs muted">Solo herramientas de lectura (Read, Grep, Glob, Skill) dentro del proyecto. Sin terminal, escritura ni red. Respuestas más lentas y mayor consumo.</div></div></label>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="l-save">Guardar</button></div>
-      <div class="xs muted" style="margin-top:8px">No se compra acceso a la API: se usa el comando <code>claude</code> de Claude Code con tu inicio de sesión actual. Si no está instalado, el chat funciona con Ollama o con respuestas locales.</div></div>
+      <div class="xs muted" style="margin-top:8px">No se compra acceso a la API: se usa el comando <code>claude</code> de Claude Code con tu inicio de sesión actual. Claude Code es la única IA de la plataforma; si no está disponible, solo se ofrecen cálculos locales sin IA.</div></div>
     <div class="card"><div class="card-head"><h2>Comisiones del bróker (estimación)</h2></div>
       <div class="form-grid" style="grid-template-columns:1fr 1fr"><label class="f">Fija por orden (€)<input type="number" step="0.01" id="f-fx" value="${F.fixed_eur}"></label>
         <label class="f">Variable (%)<input type="number" step="0.01" id="f-p" value="${F.pct * 100}"></label><label class="f">Cambio de divisa (%)<input type="number" step="0.01" id="f-c" value="${F.fx_pct * 100}"></label>
@@ -46,8 +44,7 @@ export default async function (view, _arg, alive) {
   view.querySelector("#pw").onclick = (e) => busy(e.currentTarget, async () => { await api("/auth/password", { method: "POST", body: { old: view.querySelector("#pw0").value, new: view.querySelector("#pw1").value } });
     toast("Contraseña cambiada. Vuelve a iniciar sesión."); location.hash = "#/login"; location.reload(); });
   view.querySelector("#l-save").onclick = (e) => busy(e.currentTarget, async () => { const g = (x) => view.querySelector(x);
-    await api("/settings", { method: "PUT", body: { llm: { provider: g("#l-p").value, claude_model: g("#l-m").value.trim(), ollama_url: g("#l-ou").value.trim(), ollama_model: g("#l-om").value.trim(),
-      aux_provider: g("#l-a").value, timeout_s: +g("#l-t").value || 240, claude_skills: g("#l-s").checked } } }); toast("Ajustes de IA guardados"); });
+    await api("/settings", { method: "PUT", body: { llm: { provider: g("#l-p").value, claude_model: g("#l-m").value.trim(), timeout_s: +g("#l-t").value || 240, claude_skills: g("#l-s").checked } } }); toast("Ajustes de IA guardados"); });
   view.querySelector("#f-save").onclick = (e) => busy(e.currentTarget, async () => { const g = (x) => +view.querySelector(x).value || 0;
     await api("/settings", { method: "PUT", body: { fee_model: { fixed_eur: g("#f-fx"), pct: g("#f-p") / 100, fx_pct: g("#f-c") / 100, min_eur: g("#f-m") } } }); toast("Comisiones guardadas"); });
   view.querySelector("#sec-save").onclick = (e) => busy(e.currentTarget, async () => { await api("/settings", { method: "PUT", body: { sec_contact: view.querySelector("#sec").value.trim() } }); toast("Contacto SEC guardado"); });

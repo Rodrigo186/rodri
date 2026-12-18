@@ -10,7 +10,10 @@ Uso:
   python scripts/rim_cli.py fundamentales TICKER
   python scripts/rim_cli.py noticias [--ticker T] [--categoria C] [--n 20]
   python scripts/rim_cli.py macro
-  python scripts/rim_cli.py oportunidades
+  python scripts/rim_cli.py oportunidades [--horizonte corto|medio|largo]
+  python scripts/rim_cli.py tecnico TICKER                 (indicadores técnicos y riesgo/rentabilidad histórica)
+  python scripts/rim_cli.py comparar T1 T2 [T3...]         (fundamentales + técnico lado a lado)
+  python scripts/rim_cli.py backtest "VWCE.DE:60,AAPL:40" [--anios 5]   (simulación histórica, sin dinero real)
   python scripts/rim_cli.py perfil
   python scripts/rim_cli.py estrategia
   python scripts/rim_cli.py simular --inicial 10000 --mensual 300 --anios 20 --rent 0.06
@@ -37,7 +40,7 @@ if _VENV_PY.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve(
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ.setdefault("FASTAPI_OTEL_AUTO_CONFIGURE", "false")
 
-from rim import agents, analysis, audit, db, orders, risk, simulator, state, strategy  # noqa: E402
+from rim import agents, analysis, audit, db, orders, risk, simulator, state, strategy, technical  # noqa: E402
 from rim.data import macro  # noqa: E402
 from rim.security import clean_external_text  # noqa: E402
 
@@ -46,13 +49,32 @@ def out(x):
     print(json.dumps(x, ensure_ascii=False, indent=1, default=str))
 
 
+def _ficha(t: str) -> dict:
+    """Resumen comparable de un activo: fundamentales, valoración, técnico y puntuación por horizonte."""
+    f = analysis.fundamentals(t)
+    qs = agents.quality_score(t) if f.get("available") else None
+    tc = technical.analyze(t)
+    v = f.get("valuation") if f.get("available") else None
+    ind = tc.get("indicators") if tc.get("available") else {}
+    return {"ticker": t, "calidad": qs,
+            "ratios": f.get("ratios") if f.get("available") else None,
+            "valoracion": {k: (v or {}).get(k) for k in ("pe", "fcf_yield", "ps", "dividend_yield", "fiscal_period_end", "stale_fundamentals")} if v else None,
+            "tecnico": {k: ind.get(k) for k in ("price", "date", "ret_1m", "ret_3m", "ret_12m", "rsi14", "vol_1y", "from_high_52w", "max_drawdown_1y")} if ind else None,
+            "riesgo_rentabilidad": {k: {x: h.get(x) for x in ("label", "p10", "p50", "p90", "prob_loss")} for k, h in tc.get("horizons", {}).items()} if ind else None,
+            "puntuacion": technical.horizon_scores(tc, qs, v)}
+
+
 def main():
     from rim.main import init_app_state
     init_app_state(start_scheduler=False)
     ap = argparse.ArgumentParser(description="CLI de Rodrigo Investment Management")
     sp = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("resumen", "posiciones", "riesgos", "macro", "oportunidades", "perfil", "estrategia"):
+    for c in ("resumen", "posiciones", "riesgos", "macro", "perfil", "estrategia"):
         sp.add_parser(c)
+    op = sp.add_parser("oportunidades"); op.add_argument("--horizonte", choices=["corto", "medio", "largo"], default="medio")
+    tc = sp.add_parser("tecnico"); tc.add_argument("ticker")
+    cp = sp.add_parser("comparar"); cp.add_argument("tickers", nargs="+")
+    bt = sp.add_parser("backtest"); bt.add_argument("pesos"); bt.add_argument("--anios", type=int, default=5); bt.add_argument("--sin-rebalanceo", action="store_true")
     f = sp.add_parser("fundamentales"); f.add_argument("ticker")
     n = sp.add_parser("noticias"); n.add_argument("--ticker"); n.add_argument("--categoria"); n.add_argument("--n", type=int, default=20)
     s = sp.add_parser("simular"); s.add_argument("--inicial", type=float, default=10000); s.add_argument("--mensual", type=float, default=300)
@@ -85,7 +107,23 @@ def main():
     elif a.cmd == "macro":
         out(macro.latest())
     elif a.cmd == "oportunidades":
-        out([{"ticker": t, "score": agents.quality_score(t)} for t in agents.tracked_tickers()])
+        res = []
+        for t in agents.tracked_tickers():
+            res.append(_ficha(t))
+        res.sort(key=lambda x: -((x["puntuacion"].get(a.horizonte) or {}).get("score") or -1))
+        out({"horizonte": a.horizonte, "aviso": "Cribado para priorizar investigación; no son recomendaciones.", "candidatos": res})
+    elif a.cmd == "tecnico":
+        tc = technical.analyze(a.ticker.upper()); tc.pop("series", None); out(tc)
+    elif a.cmd == "comparar":
+        out([_ficha(t.upper()) for t in a.tickers])
+    elif a.cmd == "backtest":
+        w = {}
+        for part in a.pesos.split(","):
+            k, _, v = part.partition(":")
+            if k.strip():
+                w[k.strip().upper()] = float(v or 1)
+        r = technical.backtest(w, years=a.anios, rebalance="no" if a.sin_rebalanceo else "anual")
+        r.pop("curve", None); out(r)
     elif a.cmd == "perfil":
         out(db.get_setting("profile", {}))
     elif a.cmd == "estrategia":
