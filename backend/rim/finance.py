@@ -317,14 +317,20 @@ def period_returns(history: list[dict], flows: dict[str, float], today: str) -> 
         return (t - timedelta(days=days)).isoformat()
     first = history[0]["date"]
     years = max((t - date.fromisoformat(first)).days / 365.25, 0)
-    total = twr(history, flows)
+    def w(start=None):
+        """TWR de la ventana; None si algún punto usa coste en vez de precio (evita cifras engañosas)."""
+        win = [x for x in history if not start or x["date"] >= start]
+        if any(x.get("partial") for x in win):
+            return None
+        return twr(history, flows, start=start)
+    total = w()
     res = {
-        "daily": twr(history, flows, start=ago(1)) if len(history) > 1 else None,
-        "week": twr(history, flows, start=ago(7)),
-        "month": twr(history, flows, start=ago(30)),
-        "mtd": twr(history, flows, start=t.replace(day=1).isoformat()) if history[-1]["date"] >= t.replace(day=1).isoformat() else None,
-        "ytd": twr(history, flows, start=(t.replace(month=1, day=1) - timedelta(days=1)).isoformat()),
-        "year": twr(history, flows, start=ago(365)),
+        "daily": w(ago(1)) if len(history) > 1 else None,
+        "week": w(ago(7)),
+        "month": w(ago(30)),
+        "mtd": w(t.replace(day=1).isoformat()) if history[-1]["date"] >= t.replace(day=1).isoformat() else None,
+        "ytd": w((t.replace(month=1, day=1) - timedelta(days=1)).isoformat()),
+        "year": w(ago(365)),
         "since_inception_twr": total,
         "annualized_twr": ((1 + total) ** (1 / years) - 1) if (total is not None and years >= 1) else None,
         "years": years,

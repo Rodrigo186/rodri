@@ -63,6 +63,13 @@ def operativo_sync_quotes() -> dict:
         fx.refresh(sorted(ccys))
     except Exception as e:
         errs.append(f"BCE: {e}")
+    # Posiciones sin históricos (p. ej. recién importadas): se descargan ya para que las rentabilidades sean reales.
+    for t in held:
+        if not db.q1("SELECT 1 FROM prices WHERE ticker=? LIMIT 1", (t,)):
+            try:
+                market.refresh_history(t, "max")
+            except Exception as e:
+                errs.append(f"{t} (históricos): {e}")
     if ok:
         db.set_setting("last_sync", audit.now_iso())
     state.invalidate()

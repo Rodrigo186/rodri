@@ -60,7 +60,10 @@ def run(network: bool = False) -> dict:
     if network:
         for name, url in SOURCES.items():
             r = _probe(url)
-            add("Fuentes de datos", name, r["ok"], f"{r.get('ms', '')} ms" if r["ok"] else r.get("error", ""))
+            detail = f"{r.get('ms', '')} ms" if r["ok"] else r.get("error", "")
+            if name.startswith("Stooq") and not r["ok"]:
+                detail = "no disponible (Stooq bloquea clientes automáticos); las cotizaciones se muestran «sin contraste»"
+            add("Fuentes de datos", name, r["ok"], detail)
     for host, st_ in http.STATS.items():
         if st_["error"]:
             add("Uso de red", host, st_["ok"] > 0, f"ok {st_['ok']} · errores {st_['error']} · {st_['last_error']}")

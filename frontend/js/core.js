@@ -134,9 +134,12 @@ export function axis(extra = {}) {
     splitLine: { lineStyle: { color: cssVar("--chart-grid") } }, axisTick: { show: false }, ...extra };
 }
 export function donut(el, items, valueKey = "value_eur", labelKey = "label") {
+  // Leyenda a la derecha solo si el contenedor es claramente apaisado; si no, debajo (evita recortes en tarjetas estrechas)
+  const wide = el.clientWidth > 1.5 * (el.clientHeight || 1);
+  const legend = wide ? { type: "scroll", orient: "vertical", right: 0, top: "middle" } : { type: "scroll", orient: "horizontal", left: "center", bottom: 0 };
   return chart(el, { tooltip: { trigger: "item", formatter: (p) => `${esc(p.name)}<br><b>${eur(p.value)}</b> · ${num(p.percent, 1)} %` },
-    legend: { type: "scroll", orient: "vertical", right: 0, top: "middle", textStyle: { color: cssVar("--text-2"), fontSize: 11.5 }, icon: "circle", itemWidth: 8 },
-    series: [{ type: "pie", radius: ["58%", "82%"], center: ["32%", "50%"], avoidLabelOverlap: true, label: { show: false }, itemStyle: { borderColor: cssVar("--surface"), borderWidth: 2, borderRadius: 4 },
+    legend: { ...legend, textStyle: { color: cssVar("--text-2"), fontSize: 11.5 }, icon: "circle", itemWidth: 8 },
+    series: [{ type: "pie", radius: wide ? ["56%", "80%"] : ["46%", "68%"], center: wide ? ["34%", "50%"] : ["50%", "45%"], avoidLabelOverlap: true, label: { show: false }, itemStyle: { borderColor: cssVar("--surface"), borderWidth: 2, borderRadius: 4 },
       emphasis: { scale: true, scaleSize: 4 }, data: items.map((i) => ({ name: i[labelKey], value: Math.round(i[valueKey] * 100) / 100 })) }] });
 }
 export function disposeCharts() { state.charts.forEach((c) => { try { c.dispose(); } catch (e) {} }); state.charts = []; }

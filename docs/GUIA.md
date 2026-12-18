@@ -78,7 +78,7 @@ Todo queda en el registro de auditoría encadenado (Ajustes → Auditoría).
 ## 7. Datos y fuentes (gratuitas)
 | Dato | Fuente | Notas |
 |---|---|---|
-| Cotizaciones, históricos, dividendos | Yahoo Finance (API pública no oficial) | Contraste con Stooq; avisa si difieren |
+| Cotizaciones, históricos, dividendos | Yahoo Finance (API pública no oficial) | Contraste con Stooq si responde; desde dic. 2026 Stooq bloquea clientes automáticos y las cotizaciones quedan «sin contraste» |
 | Tipos de cambio | BCE (SDMX) | Oficiales, diarios |
 | Fundamentales y documentos | SEC EDGAR | Solo empresas que reportan en EE. UU. (10-K/20-F). Requiere configurar un contacto en Ajustes |
 | Macro | FRED y BCE | |

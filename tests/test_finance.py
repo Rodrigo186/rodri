@@ -118,3 +118,11 @@ def test_monte_carlo_mean_close_to_assumption():
 def test_max_drawdown_and_cagr():
     assert finance.max_drawdown([100, 120, 60, 130]) == pytest.approx(-0.5)
     assert finance.cagr(100, 200, 10) == pytest.approx(2 ** 0.1 - 1)
+
+
+def test_rentabilidades_periodo_none_si_historico_parcial():
+    h = [{"date": "2026-01-01", "total_eur": 1000, "partial": True},
+         {"date": "2026-06-01", "total_eur": 1100, "partial": True},
+         {"date": "2026-06-02", "total_eur": 1200, "partial": False}]
+    r = finance.period_returns(h, {"2026-01-01": 1000}, "2026-06-02")
+    assert r["daily"] is None and r["month"] is None and r["since_inception_twr"] is None

@@ -91,7 +91,9 @@ def valuation(ticker: str, table: list[dict], m: dict, unit: str) -> dict:
     price_fin = price_eur * rates[unit]
     mcap = price_fin * shares["value"]
     out = {"available": True, "price": price, "price_currency": pccy, "fin_currency": unit, "adr_ratio": ratio,
-           "market_cap_fin": mcap, "market_cap_eur": mcap / rates.get(unit, 1.0), "as_of": q["ts"]}
+           "market_cap_fin": mcap, "market_cap_eur": mcap / rates.get(unit, 1.0), "as_of": q["ts"],
+           "fiscal_period_end": last["period_end"],
+           "stale_fundamentals": (date.today() - date.fromisoformat(last["period_end"])).days > 456}
     if last["net_income"]:
         out["pe"] = mcap / last["net_income"] if last["net_income"] > 0 else None
     if last["fcf"]:

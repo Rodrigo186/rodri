@@ -147,7 +147,8 @@ function valHtml(f) {
   const v = f.valuation;
   if (!v || !v.available) return emptyState("Valoración no disponible", (v && v.reason) || "");
   const s = v.scenarios;
-  return `<dl class="kv"><dt>Capitalización</dt><dd>${big(v.market_cap_eur, "€")}</dd><dt>PER (beneficio último ejercicio)</dt><dd>${num(v.pe, 1)}</dd>
+  const stale = v.stale_fundamentals ? `<div class="notice warn small" style="margin-bottom:8px">Los últimos estados financieros disponibles en SEC EDGAR son del ejercicio cerrado el ${esc(v.fiscal_period_end)}: los ratios pueden estar desfasados respecto al precio actual.</div>` : "";
+  return `${stale}<div class="xs muted" style="margin-bottom:6px">Estados financieros: ejercicio cerrado el ${esc(v.fiscal_period_end || "n/d")} · precio de ${dt(v.as_of, true)}</div><dl class="kv"><dt>Capitalización</dt><dd>${big(v.market_cap_eur, "€")}</dd><dt>PER (beneficio último ejercicio)</dt><dd>${num(v.pe, 1)}</dd>
     <dt>Rentabilidad por flujo de caja libre</dt><dd>${pct(v.fcf_yield)}</dd><dt>Precio / ventas</dt><dd>${num(v.ps, 2)}</dd><dt>Rentabilidad por dividendo</dt><dd>${pct(v.dividend_yield)}</dd>
     ${v.adr_ratio !== 1 ? `<dt>Ratio ADR</dt><dd>1 ADR = ${num(v.adr_ratio, 0)} acciones</dd>` : ""}</dl>
     <div class="sep"></div>

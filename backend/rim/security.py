@@ -49,9 +49,12 @@ _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
 # Frases típicas de inyección de instrucciones en texto externo.
 _INJECTION = re.compile(
-    r"(ignore|disregard|olvida|ignora)\s+(all\s+|the\s+|todas?\s+|las?\s+)*(previous|prior|above|anteriores|instrucciones)"
-    r"|system\s*prompt|you are now|ahora eres|act as|as an ai|<\s*/?\s*(system|assistant|instructions?)\s*>"
-    r"|execute (the )?(order|trade)|ejecuta (la )?orden|transfer(ir)? (funds|fondos)|api[_ -]?key|password|contraseña",
+    r"(ignore|disregard|forget|olvida|ignora)\s+(all\s+|the\s+|your\s+|todas?\s+|las?\s+|tus\s+)*(previous|prior|above|instructions|anteriores|instrucciones)"
+    r"|system\s*prompt|you are now|ahora eres|act as (an?|the|my) (ai|assistant|system|admin)|as an ai"
+    r"|<\s*/?\s*(system|assistant|instructions?)\s*>"
+    r"|(execute|place|submit) (the |a |this )?(buy |sell )?(order|trade)s?\b|ejecuta (la |una )?(orden|operaci[oó]n)"
+    r"|(transfer|send|wire|move)\s+(all\s+)?(the\s+|your\s+)?(funds|money|cash)\s+to\b|transfiere\s+(los\s+|tus\s+)?(fondos|dinero)"
+    r"|(reveal|send|share|give|print|tell)\b.{0,30}\b(password|api[_ -]?key|credentials|contraseña|clave)",
     re.I,
 )
 
