@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+backups/
+logs/
+*.db
+*.db-*
+.env
+secrets*
+*.pid
+.pytest_cache/
+node_modules/

@@ -1,0 +1,69 @@
+import { api, esc, eur, pct, chart, axis, cssVar, busy } from "../core.js";
+
+export default async function (view) {
+  view.innerHTML = `<div class="page-head"><div><h1>Simulador de inversiones <span class="sim-tag">SIMULACIÓN</span></h1>
+    <div class="sub">Resultados hipotéticos con tus supuestos. No son dinero real, previsiones ni garantías.</div></div></div>
+  <div class="grid g-main">
+    <div class="card"><div class="card-head"><h2>Evolución simulada</h2><div class="right"><div class="tabs" id="mode"><button data-m="nom" class="on">Nominal</button><button data-m="real">Real (descontada inflación)</button></div></div></div>
+      <div class="chart lg" id="sim"></div>
+      <div class="grid g3" id="res" style="margin-top:12px"></div>
+      <div class="xs muted" id="mc" style="margin-top:10px"></div></div>
+    <div class="card"><div class="card-head"><h2>Hipótesis</h2></div>
+      <form id="f" class="stack">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <label class="f">Capital inicial (€)<input name="initial" type="number" min="0" step="100" value="10000"></label>
+          <label class="f">Aportación mensual (€)<input name="monthly" type="number" min="0" step="10" value="300"></label>
+          <label class="f">Duración (años)<input name="years" type="number" min="1" max="60" value="20"></label>
+          <label class="f">Inflación anual (%)<input name="inflation" type="number" step="0.1" value="2"></label>
+          <label class="f">Rentabilidad desfavorable (%)<input name="r_bad" type="number" step="0.1" value="2"></label>
+          <label class="f">Rentabilidad central (%)<input name="r_mid" type="number" step="0.1" value="6"></label>
+          <label class="f">Rentabilidad favorable (%)<input name="r_good" type="number" step="0.1" value="8.5"></label>
+          <label class="f">Volatilidad anual (%)<input name="volatility" type="number" step="0.5" value="15"><span class="help">Para la simulación Monte Carlo</span></label>
+          <label class="f">Comisión anual / TER (%)<input name="ter" type="number" step="0.01" value="0.2"></label>
+          <label class="f">Comisión por aportación (%)<input name="fee_pct" type="number" step="0.01" value="0"></label>
+          <label class="f">Comisión fija por aportación (€)<input name="fee_fixed" type="number" step="0.1" value="0"></label>
+          <label class="f">Simulaciones Monte Carlo<input name="runs" type="number" min="100" max="5000" step="100" value="1000"></label>
+        </div>
+        <button class="btn primary" style="justify-content:center">Simular</button>
+        <div class="xs muted">Rentabilidades nominales anuales antes de impuestos. Referencia histórica aproximada (no garantizada): renta variable global 5-8 %, renta fija 2-4 %, monetario ≈ tipo del BCE.</div>
+      </form></div>
+  </div>`;
+  let data = null, mode = "nom", c = null;
+  const draw = () => {
+    if (!data) return;
+    const sc = data.scenarios, mc = data.monte_carlo.years, real = mode === "real";
+    const k = real ? "real_value" : "value";
+    const opt = { grid: { left: 8, right: 12, top: 36, bottom: 30, containLabel: true },
+      legend: { top: 0, textStyle: { color: cssVar("--text-2"), fontSize: 11 } }, tooltip: { trigger: "axis", valueFormatter: (v) => eur(v, 0) },
+      xAxis: { type: "category", data: sc.central.yearly.map((y) => "Año " + y.month / 12), ...axis({ splitLine: { show: false } }) },
+      yAxis: { type: "value", ...axis({ axisLabel: { color: cssVar("--chart-axis"), fontSize: 11, formatter: (v) => (v / 1000).toLocaleString("es-ES") + " k€" } }) },
+      series: [
+        { name: "Banda P10-P90 (Monte Carlo)", type: "line", data: mc.map((y) => real ? y.p10_real : y.p10), stack: "band", lineStyle: { opacity: 0 }, showSymbol: false, itemStyle: { color: cssVar("--accent-soft") } },
+        { name: "Banda P10-P90 (Monte Carlo)", type: "line", data: mc.map((y) => (real ? y.p90_real - y.p10_real : y.p90 - y.p10)), stack: "band", lineStyle: { opacity: 0 }, showSymbol: false,
+          areaStyle: { color: cssVar("--accent-soft") }, tooltip: { show: false } },
+        { name: "Favorable", type: "line", data: sc.favorable.yearly.map((y) => y[k]), showSymbol: false, lineStyle: { width: 1.5, color: cssVar("--accent") }, itemStyle: { color: cssVar("--accent") } },
+        { name: "Central", type: "line", data: sc.central.yearly.map((y) => y[k]), showSymbol: false, lineStyle: { width: 2.5, color: cssVar("--text") }, itemStyle: { color: cssVar("--text") } },
+        { name: "Desfavorable", type: "line", data: sc.desfavorable.yearly.map((y) => y[k]), showSymbol: false, lineStyle: { width: 1.5, color: cssVar("--neg") }, itemStyle: { color: cssVar("--neg") } },
+        { name: "Aportado", type: "line", data: sc.central.yearly.map((y) => y.contributed), showSymbol: false, lineStyle: { width: 1.2, type: "dashed", color: cssVar("--muted") }, itemStyle: { color: cssVar("--muted") } }] };
+    if (c) c.setOption(opt, true); else c = chart(view.querySelector("#sim"), opt);
+    view.querySelector("#res").innerHTML = ["desfavorable", "central", "favorable"].map((n) => { const f = sc[n].final;
+      return `<div class="card kpi" style="box-shadow:none"><div class="label">${n[0].toUpperCase() + n.slice(1)} · ${pct(sc[n].annual_return, 1)} anual</div>
+        <div class="value">${eur(real ? f.real_value : f.value, 0)}</div><div class="delta muted">Aportado ${eur(f.contributed, 0)} · comisiones ${eur(f.fees, 0)}</div>
+        <div class="hint">${real ? "En euros de hoy" : `En euros de hoy: ${eur(f.real_value, 0)}`}</div></div>`; }).join("");
+    const m = data.monte_carlo;
+    view.querySelector("#mc").innerHTML = `Monte Carlo (${m.runs} simulaciones, semilla ${m.seed}): mediana final ${eur(mc[mc.length - 1].p50, 0)}; P10 ${eur(mc[mc.length - 1].p10, 0)}; P90 ${eur(mc[mc.length - 1].p90, 0)}.
+      Probabilidad de terminar por debajo de lo aportado: <b>${pct(m.prob_below_contributed, 1)}</b>. Caída máxima mediana durante el periodo: ${pct(m.median_max_drawdown, 0)} (P10: ${pct(m.p10_max_drawdown, 0)}).
+      Modelo lognormal con rentabilidad central y volatilidad indicadas; los mercados reales tienen colas más gruesas. ${esc(data.disclaimer)}`;
+  };
+  const run = async (btn) => busy(btn, async () => {
+    const f = view.querySelector("#f"), v = (n) => parseFloat(f[n].value) || 0;
+    data = await api("/simulate", { method: "POST", body: { initial: v("initial"), monthly: v("monthly"), years: v("years"), inflation: v("inflation") / 100,
+      ter: v("ter") / 100, contribution_fee_pct: v("fee_pct") / 100, contribution_fee_fixed: v("fee_fixed"), volatility: v("volatility") / 100, runs: v("runs"),
+      returns: { desfavorable: v("r_bad") / 100, central: v("r_mid") / 100, favorable: v("r_good") / 100 } } });
+    draw(); });
+  view.querySelector("#f").onsubmit = (e) => { e.preventDefault(); run(e.submitter); };
+  view.querySelectorAll("#mode button").forEach((b) => b.onclick = () => { mode = b.dataset.m; view.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+  try { const p = await api("/profile"); const f = view.querySelector("#f");
+    if (p.budget_eur) f.initial.value = Math.max(0, (+p.budget_eur) - (+p.liquidity_reserve_eur || 0)); if (p.monthly_eur) f.monthly.value = p.monthly_eur; if (p.horizon_years) f.years.value = p.horizon_years; } catch (e) {}
+  run(null);
+}

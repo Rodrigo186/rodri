@@ -1,0 +1,164 @@
+import { api, esc, eur, pct, cls, num, qty, money, big, logo, chart, axis, cssVar, dt, md, busy, toast, emptyState, TYPE, SIDE } from "../core.js";
+
+const PERIODS = [["1d", "1D"], ["1w", "1S"], ["1m", "1M"], ["6m", "6M"], ["1y", "1A"], ["5y", "5A"], ["max", "Máx."]];
+
+export default async function (view, ticker, alive) {
+  const d = await api("/asset/" + encodeURIComponent(ticker));
+  if (!alive()) return;
+  const i = d.instrument, q = d.quote, p = d.position, f = d.fundamentals, pr = d.profile;
+  const chg = q && q.prev_close ? q.price / q.prev_close - 1 : null;
+  const unit = f.available ? f.unit : "";
+  view.innerHTML = `
+  <div class="page-head">
+    <div class="row" style="gap:14px">${logo(i.ticker, i.name, "lg")}<div><h1>${esc(i.name || i.ticker)}</h1>
+      <div class="sub"><span class="ticker">${esc(i.ticker)}</span> · ${esc(TYPE[i.type] || i.type)} · ${esc(i.sector || "Sin sector")} · ${esc(i.country || "")}${i.isin ? " · ISIN " + esc(i.isin) : ""}${i.ter ? " · TER " + pct(i.ter) : ""}</div></div></div>
+    <div class="actions">
+      <button class="btn" id="refresh">Actualizar datos</button>
+      <button class="btn" id="watch">${d.in_watchlist ? "Quitar de investigación" : "Añadir a investigación"}</button>
+      <a class="btn primary" href="#/operaciones?ticker=${encodeURIComponent(i.ticker)}">Preparar orden</a></div></div>
+  <div class="grid g-main">
+    <div class="card">
+      <div class="row" style="align-items:flex-end;margin-bottom:8px">
+        <div><div class="muted small">Cotización actual</div><div style="font-size:28px;font-weight:650;letter-spacing:-.03em" class="num">${q ? money(q.price, q.currency) : "n/d"}</div>
+          <div class="small"><span class="${cls(chg)}">${pct(chg, 2, true)}</span> última sesión · <span class="muted">${q ? `${esc(q.source)} · ${dt(q.ts, true)}` : "sin cotización: pulsa Actualizar datos"}</span>
+          ${q && q.check_price ? ` · <span class="muted" title="Precio de contraste">contraste ${esc(q.check_source)}: ${num(q.check_price)} (${pct(q.check_diff_pct)})</span>` : ""}</div></div>
+        <div class="tabs" id="periods" style="margin-left:auto">${PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === "1y" ? "on" : ""}">${l}</button>`).join("")}</div>
+      </div>
+      <div class="chart lg" id="px"></div>
+      <div class="xs muted" id="px-note"></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Mi inversión</h2></div>
+      ${p ? `<dl class="kv"><dt>Acciones</dt><dd>${qty(p.quantity)}</dd><dt>Precio medio</dt><dd>${money(p.avg_price, p.currency)}</dd>
+        <dt>Capital invertido</dt><dd>${eur(p.cost_eur)}</dd><dt>Valor actual</dt><dd>${eur(p.market_value_eur)}</dd>
+        <dt>Rentabilidad</dt><dd class="${cls(p.pnl_eur)}">${eur(p.pnl_eur)} (${pct(p.pnl_pct, 2, true)})</dd><dt>Peso en cartera</dt><dd>${pct(p.weight, 1)}</dd>
+        <dt>Primera compra</dt><dd>${dt(p.first_buy)}</dd></dl>` : emptyState("No tienes posición", "Este activo está en investigación.")}
+      ${d.realized.length ? `<div class="sep"></div><div class="small muted">P/G realizada: <b class="${cls(d.realized.reduce((a, r) => a + r.gain_eur, 0))}">${eur(d.realized.reduce((a, r) => a + r.gain_eur, 0))}</b></div>` : ""}
+      ${d.transactions.length ? `<div class="sep"></div><h4>Operaciones</h4><div class="table-wrap"><table class="t"><tbody>${d.transactions.slice(-8).reverse().map((t) =>
+        `<tr><td>${dt(t.date)}</td><td><span class="badge ${t.side === "buy" ? "green" : "red"}">${SIDE[t.side]}</span></td><td class="num">${qty(t.quantity)}</td><td class="num">${money(t.price, t.currency)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    </div>
+  </div>
+  ${pr ? `<div class="card" style="margin-top:16px"><div class="card-head"><h2>Negocio, ventajas competitivas y riesgos</h2><div class="right"><span class="badge amber" title="${esc(pr.seed_note)}">Cualitativo · verificar</span></div></div>
+    <div class="grid g3"><div><h4>Descripción</h4><p class="small">${esc(pr.description)}</p></div><div><h4>Ventaja competitiva</h4><p class="small">${esc(pr.moat)}</p><h4>Calidad del modelo</h4><p class="small">${esc(pr.quality)}</p></div>
+    <div><h4>Riesgos</h4><ul class="small">${pr.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div></div>
+    <div class="xs muted">${esc(pr.seed_note)} Fuente primaria: <a class="link" href="${esc(pr.ir)}" target="_blank" rel="noopener noreferrer">relaciones con inversores</a>.</div></div>` : ""}
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="card-head"><h2>Datos fundamentales</h2><div class="right">${f.available ? `<span class="badge">${esc(f.source_label)}</span>` : ""}</div></div>
+      ${f.available ? fundHtml(f) : emptyState("Sin datos fundamentales", f.reason || "")}</div>
+    <div class="card"><div class="card-head"><h2>Valoración y escenarios a 10 años</h2></div>${valHtml(f)}</div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="card-head"><h2>Resultados empresariales</h2></div>${f.available ? '<div class="chart" id="fund-chart"></div>' : ""}
+      ${d.filings.length ? `<h4 style="margin-top:8px">Documentos regulatorios (SEC EDGAR)</h4><div class="list">${d.filings.slice(0, 8).map((x) =>
+        `<div class="list-item"><span class="badge">${esc(x.form)}</span><div style="flex:1"><a class="news-title" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.description || x.form)}</a>
+        <div class="meta">Presentado ${dt(x.filed)}${x.period ? " · periodo " + dt(x.period) : ""}</div></div></div>`).join("")}</div>` : (f.available ? "" : emptyState("Sin documentos", "Disponibles para emisores registrados en la SEC."))}</div>
+    <div class="card"><div class="card-head"><h2>Historial de dividendos</h2></div>
+      ${d.dividends.length ? `<div class="chart sm" id="div-chart"></div><div class="xs muted">Fuente: ${esc(d.dividends[0].source)} · importes por acción en ${esc(d.dividends[0].currency || "")}</div>` : emptyState("Sin dividendos registrados", "No reparte dividendos o aún no se ha descargado el histórico.")}</div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="card-head"><h2>Análisis de Claude</h2><div class="right"><button class="btn sm primary" id="ai">Generar análisis actualizado</button></div></div>
+      <div id="ai-box">${aiHtml(d.research)}</div></div>
+    <div class="card"><div class="card-head"><h2>Noticias recientes</h2></div>
+      ${d.news.length ? `<div class="list">${d.news.slice(0, 10).map((n) => `<div class="list-item"><div><a class="news-title" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>
+        <div class="meta">${esc(n.source || "")} · ${dt(n.published, true)} <span class="badge ${n.impact === "posible positivo" ? "green" : n.impact === "posible negativo" ? "red" : ""}" title="${esc(n.impact_note || "")}">${esc(n.impact)}</span></div></div></div>`).join("")}</div>` : emptyState("Sin noticias asociadas", "")}</div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="card-head"><h2>Comparación con competidores</h2><div class="right"><span class="small muted">Mismo sector/industria dentro de tu universo</span></div></div>
+    ${d.peers.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Empresa</th><th class="num">Capitalización</th><th class="num">PER</th><th class="num">Rent. FCF</th><th class="num">Margen op.</th><th class="num">ROE</th><th class="num">Crec. ingresos 5a</th><th class="num">Rent. dividendo</th></tr></thead><tbody>
+      ${[{ ticker: i.ticker, name: i.name, ratios: f.available ? f.ratios : null, valuation: f.available ? f.valuation : null, self: true }, ...d.peers].map((x) => `<tr class="click" data-t="${esc(x.ticker)}" ${x.self ? 'style="background:var(--accent-soft)"' : ""}>
+        <td><div class="asset-cell">${logo(x.ticker, x.name)}<div><div class="nm">${esc(x.name || x.ticker)}</div><div class="xs muted ticker">${esc(x.ticker)}</div></div></div></td>
+        <td class="num">${x.valuation && x.valuation.market_cap_eur ? big(x.valuation.market_cap_eur, "€") : "n/d"}</td><td class="num">${x.valuation ? num(x.valuation.pe, 1) : "n/d"}</td>
+        <td class="num">${x.valuation ? pct(x.valuation.fcf_yield) : "n/d"}</td><td class="num">${x.ratios ? pct(x.ratios.operating_margin, 1) : "n/d"}</td><td class="num">${x.ratios ? pct(x.ratios.roe, 1) : "n/d"}</td>
+        <td class="num">${x.ratios ? pct(x.ratios.revenue_cagr_5y, 1) : "n/d"}</td><td class="num">${x.valuation ? pct(x.valuation.dividend_yield) : "n/d"}</td></tr>`).join("")}</tbody></table></div>` : emptyState("Sin competidores en el universo", "Añade empresas del mismo sector en Oportunidades.")}</div>`;
+
+  view.querySelectorAll("tr[data-t]").forEach((tr) => tr.onclick = () => location.hash = "#/activo/" + encodeURIComponent(tr.dataset.t));
+  view.querySelector("#refresh").onclick = (e) => busy(e.currentTarget, async () => {
+    const r = await api(`/asset/${encodeURIComponent(i.ticker)}/refresh`, { method: "POST" });
+    const errs = Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
+    toast(errs.length ? "Actualizado con incidencias — " + errs.join(" | ") : "Datos actualizados", !!errs.length);
+    location.hash = "#/activo/" + encodeURIComponent(i.ticker); window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  view.querySelector("#watch").onclick = (e) => busy(e.currentTarget, async () => {
+    if (d.in_watchlist) await api("/watchlist/" + encodeURIComponent(i.ticker), { method: "DELETE" }); else await api("/watchlist", { method: "POST", body: { ticker: i.ticker } });
+    toast(d.in_watchlist ? "Quitado de investigación" : "Añadido a investigación"); window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  view.querySelector("#ai").onclick = (e) => busy(e.currentTarget, async () => {
+    view.querySelector("#ai-box").innerHTML = '<div class="typing"><span></span><span></span><span></span></div> <span class="small muted">Claude está analizando (puede tardar 1-3 min)…</span>';
+    try { const r = await api(`/asset/${encodeURIComponent(i.ticker)}/analysis`, { method: "POST" });
+      view.querySelector("#ai-box").innerHTML = `<div class="meta" style="margin-bottom:8px">${esc(r.provider)} · ${new Date().toLocaleString("es-ES")}</div><div class="md">${md(r.text)}</div>`;
+    } catch (err) { view.querySelector("#ai-box").innerHTML = `<div class="notice warn">${esc(err.message)}</div>${aiHtml(d.research)}`; throw err; } });
+
+  // gráfico de precios con compras/ventas
+  let pxChart;
+  const loadChart = async (period) => {
+    const c = await api(`/asset/${encodeURIComponent(i.ticker)}/chart?period=${period}`);
+    const el = view.querySelector("#px");
+    if (!c.points.length) { el.innerHTML = emptyState("Sin datos de precio", c.error || ""); return; }
+    const pts = c.points.map(([t, v]) => [t, v]);
+    const t0 = new Date(pts[0][0]).getTime();
+    const marks = period === "1d" ? [] : d.transactions.filter((t) => new Date(t.date).getTime() >= t0).map((t) => ({
+      coord: [t.date, t.price], value: (t.side === "buy" ? "C " : "V ") + qty(t.quantity), symbol: "pin", symbolSize: 34,
+      itemStyle: { color: t.side === "buy" ? cssVar("--accent") : cssVar("--neg") }, label: { fontSize: 9, color: "#fff", formatter: t.side === "buy" ? "C" : "V" } }));
+    const up = pts[pts.length - 1][1] >= pts[0][1];
+    const col = up ? cssVar("--accent") : cssVar("--neg");
+    const opt = { grid: { left: 8, right: 12, top: 14, bottom: 54, containLabel: true }, tooltip: { trigger: "axis", valueFormatter: (v) => money(v, c.currency) },
+      xAxis: { type: "time", ...axis({ splitLine: { show: false } }) }, yAxis: { type: "value", scale: true, ...axis() },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 22, bottom: 6, borderColor: cssVar("--border"), backgroundColor: cssVar("--surface-2"), fillerColor: cssVar("--accent-soft"),
+        handleStyle: { color: cssVar("--accent") }, textStyle: { color: cssVar("--muted") }, dataBackground: { lineStyle: { color: cssVar("--border-2") }, areaStyle: { color: cssVar("--surface-3") } } }],
+      series: [{ type: "line", name: i.ticker, showSymbol: false, data: pts, lineStyle: { width: 1.8, color: col }, itemStyle: { color: col },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: up ? cssVar("--accent-soft") : cssVar("--neg-soft") }, { offset: 1, color: "rgba(0,0,0,0)" }]) },
+        markPoint: { data: marks, animation: true } }] };
+    if (pxChart) { pxChart.setOption(opt, true); } else pxChart = chart(el, opt);
+    view.querySelector("#px-note").textContent = `Fuente: ${c.source}${c.live ? "" : " (sin conexión: datos guardados)"} · ${marks.length ? "C = compra, V = venta (precio de ejecución). " : ""}Rueda o pellizco para ampliar; arrastra para desplazar.`;
+  };
+  view.querySelectorAll("#periods button").forEach((b) => b.onclick = () => { view.querySelectorAll("#periods button").forEach((x) => x.classList.toggle("on", x === b)); loadChart(b.dataset.p); });
+  loadChart("1y").catch((e) => view.querySelector("#px").innerHTML = emptyState("No se pudo cargar el gráfico", e.message));
+
+  if (f.available) {
+    const rows = f.table.slice(-10);
+    chart(view.querySelector("#fund-chart"), { grid: { left: 8, right: 8, top: 34, bottom: 8, containLabel: true }, legend: { top: 0, textStyle: { color: cssVar("--text-2"), fontSize: 11 } },
+      tooltip: { trigger: "axis", valueFormatter: (v) => big(v, unit) }, xAxis: { type: "category", data: rows.map((r) => r.period_end.slice(0, 4)), ...axis({ splitLine: { show: false } }) },
+      yAxis: { type: "value", ...axis({ axisLabel: { color: cssVar("--chart-axis"), fontSize: 10, formatter: (v) => big(v) } }) },
+      series: [{ name: "Ingresos", type: "bar", data: rows.map((r) => r.revenue), itemStyle: { color: cssVar("--border-2"), borderRadius: [3, 3, 0, 0] } },
+        { name: "Beneficio neto", type: "bar", data: rows.map((r) => r.net_income), itemStyle: { color: cssVar("--accent"), borderRadius: [3, 3, 0, 0] } },
+        { name: "Flujo de caja libre", type: "line", data: rows.map((r) => r.fcf), lineStyle: { color: cssVar("--text-2") }, itemStyle: { color: cssVar("--text-2") } }] });
+  }
+  if (d.dividends.length) {
+    const dv = [...d.dividends].reverse();
+    chart(view.querySelector("#div-chart"), { grid: { left: 8, right: 8, top: 10, bottom: 8, containLabel: true }, tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: dv.map((x) => x.date), ...axis({ splitLine: { show: false } }) }, yAxis: { type: "value", ...axis() },
+      series: [{ type: "bar", data: dv.map((x) => x.amount), itemStyle: { color: cssVar("--accent"), borderRadius: [2, 2, 0, 0] } }] });
+  }
+}
+
+function fundHtml(f) {
+  const r = f.ratios, rows = f.table.slice(-5);
+  const line = (label, key, fmt) => `<tr><td class="muted">${label}</td>${rows.map((x) => `<td class="num">${fmt(x[key])}</td>`).join("")}</tr>`;
+  const b = (v) => big(v), pc = (v) => pct(v, 1);
+  return `<div class="row" style="gap:6px;margin-bottom:12px">
+    ${[["Crec. ingresos 3a", r.revenue_cagr_3y], ["5a", r.revenue_cagr_5y], ["10a", r.revenue_cagr_10y], ["Margen neto", r.net_margin], ["Margen op.", r.operating_margin], ["Margen FCF", r.fcf_margin], ["ROE", r.roe]]
+      .map(([l, v]) => `<span class="badge ${v == null ? "" : v > 0 ? "green" : "red"}">${l}: ${pct(v, 1)}</span>`).join("")}
+    <span class="badge">Deuda/patrimonio: ${num(r.debt_to_equity, 2)}</span><span class="badge">Caja neta: ${big(r.net_cash, f.unit)}</span></div>
+  <div class="table-wrap"><table class="t"><thead><tr><th>${esc(f.unit)} · ejercicio</th>${rows.map((x) => `<th class="num">${esc(x.period_end.slice(0, 7))}</th>`).join("")}</tr></thead><tbody>
+    ${line("Ingresos", "revenue", b)}${line("Beneficio operativo", "operating_income", b)}${line("Beneficio neto", "net_income", b)}${line("BPA diluido", "eps_diluted", (v) => num(v))}
+    ${line("Flujo de caja operativo", "ocf", b)}${line("Inversión (capex)", "capex", b)}${line("Flujo de caja libre", "fcf", b)}${line("Caja", "cash", b)}${line("Deuda a largo plazo", "long_term_debt", b)}
+    ${line("Patrimonio neto", "equity", b)}${line("Margen neto", "net_margin", pc)}${line("ROE", "roe", pc)}${line("I+D", "rnd", b)}</tbody></table></div>
+  <div class="xs muted" style="margin-top:8px">Fuente: SEC EDGAR (XBRL, cuentas anuales 10-K/20-F). Último documento presentado: ${dt(f.last_filed)}. Incertidumbre: baja (datos auditados), salvo conceptos no reportados (n/d).</div>`;
+}
+
+function valHtml(f) {
+  if (!f.available) return emptyState("Sin valoración", "Requiere datos fundamentales y cotización.");
+  const v = f.valuation;
+  if (!v || !v.available) return emptyState("Valoración no disponible", (v && v.reason) || "");
+  const s = v.scenarios;
+  return `<dl class="kv"><dt>Capitalización</dt><dd>${big(v.market_cap_eur, "€")}</dd><dt>PER (beneficio último ejercicio)</dt><dd>${num(v.pe, 1)}</dd>
+    <dt>Rentabilidad por flujo de caja libre</dt><dd>${pct(v.fcf_yield)}</dd><dt>Precio / ventas</dt><dd>${num(v.ps, 2)}</dd><dt>Rentabilidad por dividendo</dt><dd>${pct(v.dividend_yield)}</dd>
+    ${v.adr_ratio !== 1 ? `<dt>Ratio ADR</dt><dd>1 ADR = ${num(v.adr_ratio, 0)} acciones</dd>` : ""}</dl>
+    <div class="sep"></div>
+    ${s && s.available ? `<div class="table-wrap"><table class="t"><thead><tr><th>Escenario</th><th class="num">Crec. anual ${esc(s.base_metric)}</th><th class="num">Múltiplo salida</th><th class="num">Rentabilidad anual implícita</th></tr></thead><tbody>
+      ${["favorable", "central", "desfavorable"].map((k) => `<tr><td>${k[0].toUpperCase() + k.slice(1)}</td><td class="num">${pct(s.scenarios[k].growth, 1)}</td><td class="num">${num(s.scenarios[k].multiple, 0)}×</td>
+      <td class="num ${cls(s.scenarios[k].implied_annual_return)}">${pct(s.scenarios[k].implied_annual_return, 1, true)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="xs muted" style="margin-top:8px">${esc(s.method)} Precio de ${dt(v.as_of, true)}. Son hipótesis, no previsiones; no incluyen dividendos ni recompras.</div>` : `<div class="small muted">${esc((s && s.reason) || "")}</div>`}`;
+}
+
+function aiHtml(research) {
+  const a = research.find((r) => r.kind === "analisis_ia");
+  if (!a) return emptyState("Sin análisis todavía", "Pulsa «Generar análisis actualizado». Usa tu Claude Code local (sin coste adicional).");
+  return `<div class="meta" style="margin-bottom:8px">Generado ${dt(a.created_at, true)} · fuentes: ${esc(a.sources.join(", "))} · incertidumbre: ${esc(a.uncertainty)}</div><div class="md">${md(a.content)}</div>`;
+}

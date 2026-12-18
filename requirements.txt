@@ -1,0 +1,17 @@
+# Rodrigo Investment Management - dependencias de ejecución (código abierto: MIT/BSD/Apache-2.0)
+# Versiones fijadas; se instalan con --require-hashes no disponible para todas las plataformas,
+# por eso se fijan versiones exactas y se auditan con scripts/audit_deps.py.
+fastapi==0.168.3
+starlette==1.11.0
+pydantic==2.14.4
+pydantic_core==2.50.5
+uvicorn==0.58.0
+anyio==4.16.0
+click==8.5.1
+idna==3.22
+annotated-doc==0.0.7
+annotated-types==0.8.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+opentelemetry-api==1.46.2
+colorama==0.4.6; sys_platform == "win32"
