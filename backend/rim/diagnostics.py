@@ -42,7 +42,8 @@ def run(network: bool = False) -> dict:
         add("Base de datos", "Integridad SQLite", False, str(e))
     ch = audit.verify_chain()
     add("Seguridad", "Registro de auditoría encadenado", ch["ok"], f"{ch['entries']} entradas")
-    add("Seguridad", "Titular configurado", db.q1("SELECT COUNT(*) n FROM users")["n"] == 1)
+    nu = db.q1("SELECT COUNT(*) n FROM users")["n"]
+    add("Seguridad", "Titular configurado", nu == 1, "sí" if nu == 1 else "pendiente: crea la cuenta al abrir la plataforma")
     add("Seguridad", "Parada de emergencia", True, "ACTIVA" if db.get_setting("kill_switch", False) else "desactivada")
     add("Seguridad", "Modo solo lectura", True, "ACTIVO" if db.get_setting("read_only", False) else "desactivado")
     add("Seguridad", "Contacto SEC configurado (User-Agent)", bool(db.get_setting("sec_contact")),

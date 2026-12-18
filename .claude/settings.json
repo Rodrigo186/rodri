@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python scripts/rim_cli.py resumen*)",
+      "Bash(python scripts/rim_cli.py posiciones*)",
+      "Bash(python scripts/rim_cli.py riesgos*)",
+      "Bash(python scripts/rim_cli.py fundamentales*)",
+      "Bash(python scripts/rim_cli.py noticias*)",
+      "Bash(python scripts/rim_cli.py macro*)",
+      "Bash(python scripts/rim_cli.py oportunidades*)",
+      "Bash(python scripts/rim_cli.py perfil*)",
+      "Bash(python scripts/rim_cli.py estrategia*)",
+      "Bash(python scripts/rim_cli.py simular*)",
+      "Bash(python scripts/diagnose.py*)",
+      "Bash(python -m pytest*)"
+    ],
+    "ask": [
+      "Bash(python scripts/rim_cli.py proponer-orden*)",
+      "Bash(python scripts/rim_cli.py sincronizar*)",
+      "Bash(git push*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Bash(curl*)",
+      "Bash(Invoke-WebRequest*)"
+    ]
+  }
+}

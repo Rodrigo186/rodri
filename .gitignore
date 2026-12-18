@@ -11,3 +11,6 @@ secrets*
 *.pid
 .pytest_cache/
 node_modules/
+.venv-analisis/
+data_cache/
+output/

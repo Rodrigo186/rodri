@@ -78,3 +78,18 @@ def test_ifrs_fallback():
         {"start": "2023-01-01", "end": "2023-12-31", "val": 27.6e9, "form": "20-F", "fp": "FY", "filed": "2024-02-01"}]}}}}}
     rows, unit = sec.extract_annual(facts, "revenue")
     assert unit == "EUR" and rows[0]["value"] == 27.6e9
+
+
+def test_rim_cli_propone_sin_ejecutar(tmp_path):
+    import json, os, subprocess, sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, RIM_DEMO="1", RIM_DATA_DIR=str(tmp_path), RIM_CLI_REEXEC="1")
+    run = lambda *a: subprocess.run([sys.executable, str(root / "scripts" / "rim_cli.py"), *a],
+                                    capture_output=True, text=True, env=env, timeout=120)
+    r = json.loads(run("resumen").stdout)
+    assert r["resumen"]["total_eur"] > 0
+    o = json.loads(run("proponer-orden", "DEMO-MUNDO", "buy", "1", "--motivo", "test").stdout)
+    assert o["ok"] and o["estado"] == "pendiente"
+    o2 = json.loads(run("proponer-orden", "DEMO-MUNDO", "buy", "1").stdout)
+    assert not o2["ok"]  # duplicada bloqueada
