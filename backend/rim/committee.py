@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from datetime import date
 
-from . import agents, assistant, audit, db, llm, technical
+from . import agents, analysis, assistant, audit, db, llm, technical
 from .data import overview
 
 log = logging.getLogger("rim.committee")
@@ -52,29 +52,38 @@ def _market_lines() -> list[str]:
 def screening() -> dict[str, list[dict]]:
     """Cribado por horizonte del universo (cartera + investigación), con datos locales."""
     rows = []
+    ctx = technical.risk_context()
     for t in agents.tracked_tickers():
         try:
             tech = technical.analyze(t)
             if not tech.get("available"):
                 continue
-            qs = agents.quality_score(t)
-            hs = technical.horizon_scores(tech, qs, None)
+            f = analysis.fundamentals(t)
+            qs = agents.quality_score(t) if f.get("available") else None
+            rk = technical.asset_risk(t, ctx)
+            inst = db.q1("SELECT type, ter FROM instruments WHERE ticker=?", (t,))
+            # misma puntuación que el Centro de oportunidades (con valoración y métricas de riesgo)
+            hs = technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None, rk, inst)
             ind = tech["indicators"]
             rows.append({"ticker": t, "hs": hs, "ret_3m": ind.get("ret_3m"), "ret_12m": ind.get("ret_12m"), "rsi": ind.get("rsi14"),
-                         "vol": ind.get("vol_1y"), "rr": {k: tech["horizons"][k] for k in tech["horizons"]}})
+                         "vol": ind.get("vol_1y"), "rr": {k: tech["horizons"][k] for k in tech["horizons"]},
+                         "risk": rk if rk.get("available") else None})
         except Exception as e:  # un valor con problemas no detiene el comité
             log.warning("Cribado %s: %s", t, e)
     res = {}
     for h in ("corto", "medio", "largo"):
         cand = [r for r in rows if (r["hs"].get(h) or {}).get("score") is not None]
-        cand.sort(key=lambda r: -r["hs"][h]["score"])
+        cand.sort(key=lambda r: technical.rank_key(r["hs"][h]), reverse=True)   # puntuación y, a igualdad, rentabilidad/riesgo
         res[h] = cand[:5]
     return res
 
 
 def _screen_lines(sc: dict) -> list[str]:
     hz = {"corto": "corto", "medio": "medio", "largo": "largo"}
-    out = ["CRIBADO POR HORIZONTE (puntuación 0-10; distribución histórica de rentabilidades P10/mediana/P90 y prob. de pérdida):"]
+    out = ["CRIBADO POR HORIZONTE, ordenado por puntuación (0-10) y rentabilidad por unidad de riesgo. Para cada valor: "
+           "distribución histórica de rentabilidades del horizonte (P10/mediana/P90, prob. de pérdida, mediana ÷ pérdida media del "
+           "peor 10 %) y métricas de 3 años en EUR con dividendos (Sharpe, Sortino, caída máxima, beta frente al índice, "
+           "correlación con la cartera). Las ventanas históricas se solapan: son pocas observaciones independientes."]
     for h, rows in sc.items():
         if not rows:
             out.append(f"- {h}: sin datos suficientes")
@@ -83,9 +92,14 @@ def _screen_lines(sc: dict) -> list[str]:
         for r in rows:
             rr = r["rr"].get(hz[h]) or {}
             f = lambda v: "n/d" if v is None else f"{v * 100:+.1f} %"
+            n2 = lambda v: "n/d" if v is None else f"{v:.2f}"
+            k = r.get("risk") or {}
             parts.append(f"{r['ticker']} {r['hs'][h]['score']}/10 (3m {f(r['ret_3m'])}, 12m {f(r['ret_12m'])}, RSI {'n/d' if r['rsi'] is None else round(r['rsi'])}, "
                          f"P10 {f(rr.get('p10'))}, mediana {f(rr.get('p50'))}, P90 {f(rr.get('p90'))}, prob. pérdida "
-                         f"{'n/d' if rr.get('prob_loss') is None else str(round(rr['prob_loss'] * 100)) + ' %'})")
+                         f"{'n/d' if rr.get('prob_loss') is None else str(round(rr['prob_loss'] * 100)) + ' %'}, "
+                         f"rent./riesgo {n2(rr.get('return_per_risk'))}, ventanas independientes {rr.get('independent_windows', 'n/d')}; "
+                         f"Sharpe {n2(k.get('sharpe'))}, Sortino {n2(k.get('sortino'))}, caída máx. {f(k.get('max_drawdown'))}, "
+                         f"beta {n2(k.get('beta'))}, corr. cartera {n2(k.get('corr_portfolio'))})")
         out.append(f"- {h}: " + "; ".join(parts))
     return out
 

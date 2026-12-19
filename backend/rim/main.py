@@ -267,7 +267,15 @@ def asset_chart(ticker: str, period: str = "1y", s=S):
 
 @app.get("/api/asset/{ticker}/technical")
 def asset_technical(ticker: str, s=S):
-    return technical.analyze(ticker.upper())
+    t = ticker.upper()
+    tech = technical.analyze(t)
+    rk = technical.asset_risk(t)
+    f = analysis.fundamentals(t)
+    qs = agents.quality_score(t) if f.get("available") else None
+    inst = db.q1("SELECT type, ter FROM instruments WHERE ticker=?", (t,))
+    tech["risk"] = rk
+    tech["scores"] = technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None, rk, inst)
+    return tech
 
 
 @app.post("/api/asset/{ticker}/refresh")
@@ -465,22 +473,28 @@ def opportunities(s=S):
     rows = db.q("""SELECT i.*, w.note AS watch_note, w.added_at, q.price, q.currency AS qccy, q.ts AS quote_ts, q.prev_close
                    FROM watchlist w JOIN instruments i USING(ticker) LEFT JOIN quotes q USING(ticker) ORDER BY i.sector, i.ticker""")
     out = []
+    ctx = technical.risk_context()
     for r in rows:
         f = analysis.fundamentals(r["ticker"]) if r["type"] == "stock" else {"available": False}
         prof = bootstrap.profile_of(r["ticker"])
         qs = agents.quality_score(r["ticker"]) if f.get("available") else None
         tech = technical.analyze(r["ticker"])
         ti = tech.get("indicators") if tech.get("available") else None
+        rk = technical.asset_risk(r["ticker"], ctx)
         out.append({**r, "profile": prof, "score": qs,
                     "technical": {k: ti[k] for k in ("ret_1m", "ret_3m", "ret_12m", "rsi14", "vol_1y", "from_high_52w")} if ti else None,
-                    "risk_reward": {k: {x: tech["horizons"][k].get(x) for x in ("p10", "p50", "p90", "prob_loss", "label")}
+                    "risk_reward": {k: {x: tech["horizons"][k].get(x) for x in ("p10", "p50", "p90", "prob_loss", "label",
+                                                                               "return_per_risk", "expected_shortfall_10", "independent_windows")}
                                     for k in tech["horizons"]} if ti else None,
-                    "horizons": technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None),
+                    "risk": {k: rk.get(k) for k in ("sharpe", "sortino", "calmar", "max_drawdown", "beta", "corr_benchmark",
+                                                    "corr_portfolio", "ann_return", "volatility", "years")} if rk.get("available") else None,
+                    "horizons": technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None, rk, r),
                     "ratios": f.get("ratios") if f.get("available") else None,
                     "valuation": {k: v for k, v in (f.get("valuation") or {}).items()} if f.get("available") else None,
                     "fund_unit": f.get("unit"), "last_filed": f.get("last_filed"),
                     "sources": (f.get("sources") or []) + ([prof["ir"]] if prof else [])})
-    return {"items": out}
+    return {"items": out, "benchmark": ctx["benchmark"], "risk_free": ctx["rf"], "risk_years": ctx["years"],
+            "risk_note": technical.RISK_NOTE}
 
 
 @app.post("/api/watchlist")
@@ -597,11 +611,22 @@ def run_backtest(body: dict = Body(...), s=S):
     w = {str(k).upper().strip(): float(v) for k, v in (body.get("weights") or {}).items() if k and v}
     if not 1 <= len(w) <= 15:
         raise HTTPException(400, "Indica entre 1 y 15 activos con su peso")
+    fees = None
+    if isinstance(body.get("fees"), dict):   # comisiones de esta simulación (si no, las de Ajustes)
+        try:
+            fees = {k: max(0.0, min(float(v), 1000.0 if k == "fixed_eur" else 0.2))
+                    for k, v in body["fees"].items() if k in ("fixed_eur", "pct", "fx_pct", "slippage_pct") and v is not None}
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Comisiones no válidas")
+    bench = body.get("benchmark")
     try:
         return technical.backtest(w, years=max(1, min(int(body.get("years") or 5), 10)),
                                   rebalance="anual" if body.get("rebalance", "anual") == "anual" else "no",
-                                  initial=max(100.0, min(float(body.get("initial") or 10000), 1e8)))
-    except ValueError as e:
+                                  initial=max(100.0, min(float(body.get("initial") or 10000), 1e8)),
+                                  dividends=body.get("dividends", True) is not False, costs=body.get("costs", True) is not False,
+                                  taxes=body.get("taxes", True) is not False, fees=fees,
+                                  benchmark=str(bench).upper().strip()[:20] if bench else "auto")
+    except (TypeError, ValueError) as e:
         raise HTTPException(400, str(e))
 
 

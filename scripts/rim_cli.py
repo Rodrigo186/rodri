@@ -49,19 +49,24 @@ def out(x):
     print(json.dumps(x, ensure_ascii=False, indent=1, default=str))
 
 
-def _ficha(t: str) -> dict:
+def _ficha(t: str, ctx: dict | None = None) -> dict:
     """Resumen comparable de un activo: fundamentales, valoración, técnico y puntuación por horizonte."""
     f = analysis.fundamentals(t)
     qs = agents.quality_score(t) if f.get("available") else None
     tc = technical.analyze(t)
     v = f.get("valuation") if f.get("available") else None
     ind = tc.get("indicators") if tc.get("available") else {}
+    rk = technical.asset_risk(t, ctx)
+    inst = db.q1("SELECT type, ter FROM instruments WHERE ticker=?", (t,))
     return {"ticker": t, "calidad": qs,
             "ratios": f.get("ratios") if f.get("available") else None,
             "valoracion": {k: (v or {}).get(k) for k in ("pe", "fcf_yield", "ps", "dividend_yield", "fiscal_period_end", "stale_fundamentals")} if v else None,
             "tecnico": {k: ind.get(k) for k in ("price", "date", "ret_1m", "ret_3m", "ret_12m", "rsi14", "vol_1y", "from_high_52w", "max_drawdown_1y")} if ind else None,
-            "riesgo_rentabilidad": {k: {x: h.get(x) for x in ("label", "p10", "p50", "p90", "prob_loss")} for k, h in tc.get("horizons", {}).items()} if ind else None,
-            "puntuacion": technical.horizon_scores(tc, qs, v)}
+            "riesgo_rentabilidad": {k: {x: h.get(x) for x in ("label", "p10", "p50", "p90", "prob_loss", "return_per_risk", "independent_windows")}
+                                    for k, h in tc.get("horizons", {}).items()} if ind else None,
+            "riesgo_3a_eur": {k: rk.get(k) for k in ("ann_return", "volatility", "sharpe", "sortino", "max_drawdown", "calmar", "beta",
+                                                     "corr_benchmark", "corr_portfolio", "benchmark", "years")} if rk.get("available") else None,
+            "puntuacion": technical.horizon_scores(tc, qs, v, rk, inst)}
 
 
 def main():
@@ -75,6 +80,8 @@ def main():
     tc = sp.add_parser("tecnico"); tc.add_argument("ticker")
     cp = sp.add_parser("comparar"); cp.add_argument("tickers", nargs="+")
     bt = sp.add_parser("backtest"); bt.add_argument("pesos"); bt.add_argument("--anios", type=int, default=5); bt.add_argument("--sin-rebalanceo", action="store_true")
+    bt.add_argument("--sin-dividendos", action="store_true"); bt.add_argument("--sin-costes", action="store_true")
+    bt.add_argument("--sin-impuestos", action="store_true"); bt.add_argument("--referencia", help="ticker del índice de referencia")
     f = sp.add_parser("fundamentales"); f.add_argument("ticker")
     n = sp.add_parser("noticias"); n.add_argument("--ticker"); n.add_argument("--categoria"); n.add_argument("--n", type=int, default=20)
     s = sp.add_parser("simular"); s.add_argument("--inicial", type=float, default=10000); s.add_argument("--mensual", type=float, default=300)
@@ -107,23 +114,32 @@ def main():
     elif a.cmd == "macro":
         out(macro.latest())
     elif a.cmd == "oportunidades":
-        res = []
+        res, ctx = [], technical.risk_context()
         for t in agents.tracked_tickers():
-            res.append(_ficha(t))
-        res.sort(key=lambda x: -((x["puntuacion"].get(a.horizonte) or {}).get("score") or -1))
-        out({"horizonte": a.horizonte, "aviso": "Cribado para priorizar investigación; no son recomendaciones.", "candidatos": res})
+            res.append(_ficha(t, ctx))
+        res.sort(key=lambda x: technical.rank_key(x["puntuacion"].get(a.horizonte)), reverse=True)
+        out({"horizonte": a.horizonte, "orden": "puntuación y, a igualdad, rentabilidad por unidad de riesgo (mediana ÷ pérdida media del peor 10 %)",
+             "indice_referencia": ctx["benchmark"], "tipo_sin_riesgo": ctx["rf"],
+             "aviso": "Cribado para priorizar investigación; no son recomendaciones. Las ventanas históricas se solapan: "
+                      "«independent_windows» indica cuántas observaciones independientes hay en realidad.", "candidatos": res})
     elif a.cmd == "tecnico":
-        tc = technical.analyze(a.ticker.upper()); tc.pop("series", None); out(tc)
+        tc = technical.analyze(a.ticker.upper()); tc.pop("series", None)
+        tc["riesgo_3a_eur"] = technical.asset_risk(a.ticker.upper()); out(tc)
     elif a.cmd == "comparar":
-        out([_ficha(t.upper()) for t in a.tickers])
+        ctx = technical.risk_context()
+        out([_ficha(t.upper(), ctx) for t in a.tickers])
     elif a.cmd == "backtest":
         w = {}
         for part in a.pesos.split(","):
             k, _, v = part.partition(":")
             if k.strip():
                 w[k.strip().upper()] = float(v or 1)
-        r = technical.backtest(w, years=a.anios, rebalance="no" if a.sin_rebalanceo else "anual")
-        r.pop("curve", None); out(r)
+        r = technical.backtest(w, years=a.anios, rebalance="no" if a.sin_rebalanceo else "anual", dividends=not a.sin_dividendos,
+                               costs=not a.sin_costes, taxes=not a.sin_impuestos, benchmark=a.referencia or "auto")
+        r.pop("curve", None)
+        if r.get("benchmark"):
+            r["benchmark"].pop("curve", None)
+        out(r)
     elif a.cmd == "perfil":
         out(db.get_setting("profile", {}))
     elif a.cmd == "estrategia":
