@@ -125,9 +125,19 @@ export function chart(el, option) {
   const c = echarts.init(el, null, { renderer: "canvas", locale: "ES" });
   const base = { animationDuration: 600, animationEasing: "cubicOut", textStyle: { fontFamily: "Inter, system-ui", color: cssVar("--text-2") },
     color: PALETTE(), tooltip: { backgroundColor: cssVar("--surface-3"), borderColor: cssVar("--border-2"), textStyle: { color: cssVar("--text"), fontSize: 12 }, confine: true } };
+  const set = c.setOption.bind(c);
+  c.setOption = (o, ...rest) => set(esAxes(o), ...rest);   // también en las actualizaciones posteriores del gráfico
   c.setOption({ ...base, ...option, tooltip: { ...base.tooltip, ...(option.tooltip || {}) } });
   state.charts.push(c);
   return c;
+}
+// Los ejes numéricos se rotulan con formato español (15.000 y no 15,000) salvo que el gráfico fije su propio formato.
+function esAxes(o) {
+  for (const ax of [].concat(o.yAxis || [], o.xAxis || [])) {
+    if (ax && ax.type === "value" && !(ax.axisLabel && ax.axisLabel.formatter))
+      ax.axisLabel = { ...(ax.axisLabel || {}), formatter: (v) => typeof v === "number" ? v.toLocaleString("es-ES", { maximumFractionDigits: 4 }) : v };
+  }
+  return o;
 }
 export function axis(extra = {}) {
   return { axisLine: { lineStyle: { color: cssVar("--border-2") } }, axisLabel: { color: cssVar("--chart-axis"), fontSize: 11 },

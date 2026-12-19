@@ -545,6 +545,11 @@ def market_search(q: str = "", s=S):
 
 @app.get("/api/market/chart")
 def market_chart(symbol: str, period: str = "6m", s=S):
+    if not overview.TICKER_RX.match((symbol or "").upper().strip()):
+        raise HTTPException(400, "Símbolo no válido")
+    if config.OFFLINE:   # el modo demostración y el modo sin conexión no consultan el mercado: no es un error
+        return {"available": False, "reason": ("Modo demostración: no se consulta el mercado en vivo." if config.DEMO
+                                               else "Modo sin conexión activo: no se descargan gráficos.")}
     try:
         return overview.ohlc(symbol, period)
     except ValueError as e:
@@ -624,14 +629,14 @@ def run_backtest(body: dict = Body(...), s=S):
                     for k, v in body["fees"].items() if k in ("fixed_eur", "pct", "fx_pct", "slippage_pct") and v is not None}
         except (TypeError, ValueError):
             raise HTTPException(400, "Comisiones no válidas")
-    bench = body.get("benchmark")
+    bench = str(body.get("benchmark") or "").upper().strip()[:20]
     try:
         return technical.backtest(w, years=max(1, min(int(body.get("years") or 5), 10)),
                                   rebalance="anual" if body.get("rebalance", "anual") == "anual" else "no",
                                   initial=max(100.0, min(float(body.get("initial") or 10000), 1e8)),
                                   dividends=body.get("dividends", True) is not False, costs=body.get("costs", True) is not False,
                                   taxes=body.get("taxes", True) is not False, fees=fees,
-                                  benchmark=str(bench).upper().strip()[:20] if bench else "auto")
+                                  benchmark=bench if bench and bench != "AUTO" else "auto")
     except (TypeError, ValueError) as e:
         raise HTTPException(400, str(e))
 

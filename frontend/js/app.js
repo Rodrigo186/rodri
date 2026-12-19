@@ -136,6 +136,7 @@ export async function route() {
   }
   if (!document.getElementById("view")) shell();
   disposeCharts();
+  document.querySelectorAll(".modal-bg").forEach((m) => m.remove());   // un diálogo abierto no debe quedarse encima al cambiar de pantalla
   const [path, arg] = hash.startsWith("/activo/") ? ["/activo", decodeURIComponent(hash.slice(8))] : [hash.split("?")[0], null];
   const r = path === "/activo" ? { title: "Activo", mod: asset } : ROUTES[path] || ROUTES["/"];
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.path === path));

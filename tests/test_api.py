@@ -182,7 +182,8 @@ def test_mercado_sin_conexion_no_inventa_datos(demo_client):
     assert demo_client.get("/api/market/search?q=apple").status_code == 502
     assert demo_client.post("/api/market/open", json={"symbol": "../etc"}).status_code == 400
     assert demo_client.get("/api/market/chart?symbol=../x").status_code == 400
-    assert demo_client.get("/api/market/chart?symbol=^GSPC&period=1y").status_code == 502  # sin red: error, no datos inventados
+    g = demo_client.get("/api/market/chart?symbol=^GSPC&period=1y")   # sin red: se dice, no se inventan datos
+    assert g.status_code == 200 and g.json()["available"] is False and "candles" not in g.json() and "points" not in g.json()
 
 
 def test_equipo_y_comite_sin_ia_lo_indica(demo_client, monkeypatch):

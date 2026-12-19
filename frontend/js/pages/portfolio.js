@@ -40,8 +40,9 @@ export default async function (view, _arg, alive) {
     <td class="num"><div class="row" style="justify-content:flex-end;gap:8px"><div class="bar" style="width:60px"><i style="width:${Math.min((p.weight || 0) * 100, 100)}%"></i></div>${pct(p.weight, 1)}</div></td></tr>`;
   const tbl = view.querySelector("#tbl");
   const st = sortTable(tbl, P, render, "market_value_eur");
-  const bind = () => tbl.querySelectorAll("tr[data-t]").forEach((tr) => tr.onclick = () => location.hash = "#/activo/" + encodeURIComponent(tr.dataset.t));
-  bind();
+  // un solo manejador para toda la tabla: sigue funcionando después de reordenar o filtrar
+  const bind = () => {};
+  tbl.addEventListener("click", (e) => { if (e.target.closest("th,a,button")) return; const tr = e.target.closest("tr[data-t]"); if (tr) location.hash = "#/activo/" + encodeURIComponent(tr.dataset.t); });
   const filter = () => {
     const q = view.querySelector("#q").value.toLowerCase(), sec = view.querySelector("#f-sector").value, ty = view.querySelector("#f-type").value, pl = view.querySelector("#f-pnl").value;
     st.setRows(P.filter((p) => (!q || p.name.toLowerCase().includes(q) || p.ticker.toLowerCase().includes(q)) && (!sec || p.sector === sec) && (!ty || p.type === ty)

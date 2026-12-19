@@ -1,4 +1,4 @@
-import { api, esc, pct, num, money, dt, ago, logo, busy, toast, emptyState, TYPE, chart, axis, cssVar } from "../core.js";
+import { api, state, esc, pct, num, money, dt, ago, logo, busy, toast, emptyState, TYPE, chart, axis, cssVar } from "../core.js";
 
 // ------------------------------------------------------------------ utilidades
 function spark(vals, up) {
@@ -52,9 +52,9 @@ export default async function (view, _arg, alive) {
   const mv = d.movers;
   const strip = (g.indices ? g.indices.items : []).filter((x) => x.symbol !== "^VIX");
   view.innerHTML = `<div class="page-head"><div><h1>Mercado</h1>
-      <div class="sub">${d.ts ? `Datos de ${esc(d.source)} a las ${dt(d.ts, true)} (${esc(ago(d.ts))})${d.live ? "" : " · <b>sin conexión: última copia guardada</b>"} · pueden ir con unos 15 minutos de retraso.` : "Sin datos de mercado: comprueba la conexión a Internet."}</div></div>
+      <div class="sub">${d.ts ? `Datos de ${esc(d.source)} a las ${dt(d.ts, true)} (${esc(ago(d.ts))})${d.live ? "" : " · <b>sin conexión: última copia guardada</b>"} · pueden ir con unos 15 minutos de retraso.` : (d.offline ? (state.demo ? "Modo demostración: el mercado en vivo no se consulta. Con tus datos reales aquí verás índices, sectores y divisas." : "Modo sin conexión activo: no se consulta el mercado.") : "Sin datos de mercado: comprueba la conexión a Internet.")}</div></div>
     <div class="actions"><button class="btn" id="mk-refresh">Actualizar</button><a class="btn primary" href="#/portafolio">Ir a mi portafolio</a></div></div>
-  ${d.errors && d.errors.length ? `<div class="notice warn small" style="margin-bottom:14px">${d.errors.map(esc).join(" · ")}</div>` : ""}
+  ${d.errors && d.errors.length && !d.offline ? `<div class="notice warn small" style="margin-bottom:14px">${d.errors.map(esc).join(" · ")}</div>` : ""}
   <div class="tape">${strip.map((x) => `<button class="tape-i" data-sym="${esc(x.symbol)}" data-name="${esc(x.name)}"><span class="nm">${esc(x.name)}</span><span class="num">${fmtPrice(x, "indices")}</span>${chg(x.day_pct)}</button>`).join("")}</div>
   <div class="term">
     <div class="card term-chart">
@@ -120,6 +120,7 @@ export default async function (view, _arg, alive) {
       try { last = await api(`/market/chart?symbol=${encodeURIComponent(st.sym)}&period=${st.period}`); }
       catch (e) { if (my !== seq || !alive()) return; last = null; view.querySelector("#t-meta").textContent = "No disponible: " + e.message; if (c) { c.dispose(); c = null; } el.innerHTML = emptyState("Sin gráfico", "Yahoo Finance no devolvió datos para este símbolo o periodo."); c = null; return; }
       if (my !== seq || !alive()) return;
+      if (last && last.available === false) { view.querySelector("#t-meta").textContent = last.reason; if (c) { c.dispose(); c = null; } el.innerHTML = emptyState("Sin gráfico", last.reason); last = null; return; }
     }
     const x = last; if (!x) return;
     const intraday = ["1d", "5d", "1m"].includes(x.period);

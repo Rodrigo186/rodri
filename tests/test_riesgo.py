@@ -222,6 +222,16 @@ def test_backtest_api_con_referencia_costes_e_impuestos(demo_client):
     assert c.post("/api/backtest", json={"weights": {"DEMO-ALFA": 1}, "fees": {"pct": "x"}}).status_code == 400
 
 
+def test_backtest_api_indice_automatico_en_cualquier_grafia(demo_client):
+    cuerpo = {"weights": {"DEMO-ALFA": 1, "DEMO-BETA": 1}, "years": 3}
+    for valor in ("auto", "AUTO", "", None):
+        b = demo_client.post("/api/backtest", json={**cuerpo, "benchmark": valor}).json()
+        assert b["available"] and b["benchmark"] and b["benchmark"]["ticker"] == "DEMO-MUNDO", valor
+    # un índice que no existe no se inventa: se simula sin comparación y se avisa
+    b = demo_client.post("/api/backtest", json={**cuerpo, "benchmark": "NOEXISTE"}).json()
+    assert b["available"] and b["benchmark"] is None and any("ndice de referencia" in w["text"] for w in b["warnings"])
+
+
 def test_oportunidades_y_ficha_incluyen_metricas_de_riesgo(demo_client):
     c = demo_client
     d = c.get("/api/opportunities").json()
