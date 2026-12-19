@@ -132,3 +132,25 @@ def test_dinero_real_desactivado_aunque_un_broker_lo_declare(demo_client):
         assert brokers.status()["connected"] is False
     finally:
         del brokers._REGISTRY["falso"]
+
+
+def test_hook_protege_dinero_real_y_datos_privados(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    hook = root / "scripts" / "hooks" / "proteger_reglas.py"
+
+    def run(ti):
+        r = subprocess.run([sys.executable, str(hook)], input=json.dumps({"cwd": str(root), "tool_input": ti}),
+                           capture_output=True, text=True,
+                           env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+        return r.returncode
+    assert run({"file_path": str(root / "backend/rim/brokers/__init__.py"), "new_string": "REAL_TRADING_ENABLED = True"}) == 2
+    assert run({"file_path": str(root / "x.py"), "edits": [{"new_string": "REAL_TRADING_ENABLED: bool = True"}]}) == 2
+    assert run({"file_path": str(root / ".env"), "content": "x"}) == 2
+    assert run({"file_path": str(root / "data" / "rim.db"), "content": "x"}) == 2
+    assert run({"file_path": str(root / "backend/rim/main.py"), "new_string": "REAL_TRADING_ENABLED = False"}) == 0
+    assert run({"file_path": str(root / "docs" / "datos.md"), "content": "x"}) == 0

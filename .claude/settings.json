@@ -29,5 +29,19 @@
       "Bash(curl*)",
       "Bash(Invoke-WebRequest*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/hooks/proteger_reglas.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
