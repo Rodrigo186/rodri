@@ -62,18 +62,32 @@ Desde el móvil o la tableta: solo si estás en el mismo ordenador o con el acce
 - **Activo** (clic en un ticker): cotización, gráfico 1D–máx. con zoom y tus compras/ventas marcadas, tu inversión,
   **análisis técnico** (medias 50/200, RSI, MACD, Bollinger, soportes/resistencias, volatilidad, máximos de 52 semanas),
   **riesgo/rentabilidad histórica** a 1 mes, 6 meses y 1 año (peor 10 %, mediana, mejor 10 %, probabilidad de pérdida),
+  **métricas ajustadas al riesgo** de los últimos 3 años en euros y con dividendos (Sharpe, Sortino, caída máxima, Calmar,
+  beta frente al índice de referencia y correlación con tu cartera),
   fundamentales SEC, dividendos, resultados, noticias, análisis de Claude por horizonte, escenarios y competidores.
+  La tarjeta **«Cuánto comprar, stop y objetivo»** es siempre una PROPUESTA: arriesga una fracción fija del patrimonio por
+  idea según tu tolerancia (0,5 % baja, 1 % media, 1,5 % alta), coloca el stop por volatilidad o estructura, fija el
+  objetivo en 2-3 veces lo arriesgado y recorta el importe con los límites de la cartera, indicando cuál manda. Si ya
+  tienes la posición, la revisa frente a las reglas de salida (mantener / revisar / valorar venta). No crea órdenes.
 - **Noticias**: categorías (mis inversiones, investigando, tecnología, IA, economía mundial, mercados) y panel macro.
   El «impacto posible» es siempre una **estimación**.
-- **Oportunidades**: universo de seguimiento con pestañas **Corto / Medio / Largo**: puntuación 0-10 por horizonte
-  (criterios visibles en la ficha), rentabilidad 3M/12M, RSI, volatilidad, P10/P90 histórico, calidad y valoración.
-  Selecciona varias filas y pulsa «Comparar». Son filtros para priorizar la investigación, no recomendaciones.
-- **Estrategia**: tu perfil y comparación de carteras conservadora / equilibrada / agresiva con % y €.
+- **Oportunidades**: universo de seguimiento con pestañas **Corto / Medio / Largo**, ordenado por puntuación 0-10 del
+  horizonte y, a igualdad, por **rentabilidad por unidad de riesgo** (mediana histórica ÷ pérdida media del peor 10 %).
+  Vista «Riesgo y rentabilidad» (P10, mediana, P90, probabilidad de pérdida, Sharpe, Sortino, caída máxima, beta,
+  correlación con tu cartera) y vista «Fundamentales». Los criterios que no aplican a un activo (p. ej. el PER en un ETF)
+  no cuentan en la nota. Selecciona varias filas y pulsa «Comparar». Son filtros para priorizar, no recomendaciones.
+- **Estrategia**: tu perfil, **núcleo y satélite** y comparación de carteras conservadora / equilibrada / agresiva.
+  El núcleo son ETF o fondos indexados amplios y baratos para el largo plazo; el satélite, las ideas concretas de corto
+  y medio plazo. El satélite tiene un tope sobre el patrimonio (10 %, 20 % o 30 % según tu tolerancia, o el que fijes en
+  Riesgos) y otro por idea (5 %). Si se superan, aparece una alerta aquí, en Riesgos y en el panel.
 - **Simulador**: proyección con capital inicial, aportación mensual, años, rentabilidad, inflación y comisiones, y
-  **simulación histórica de una cartera** (pesos libres, rebalanceo anual opcional, rentabilidad anualizada, volatilidad,
-  caída máxima y resultado por año). **Simulado ≠ real**: sin dividendos, impuestos ni comisiones.
+  **simulación histórica de una cartera** en euros: dividendos reinvertidos, comisiones y deslizamiento, IRPF del ahorro
+  (cada uno se puede desactivar o ajustar), comparación con un ETF índice de referencia, Sharpe, Sortino, caída máxima,
+  resultado por año y por mitades, y avisos de sobreajuste (periodo corto, sesgo de selección, concentración…).
+  **Simulado ≠ real**: usa precios pasados y supuestos simplificados; no predice resultados futuros.
 - **Operaciones**: preparar, revisar, aprobar, rechazar y registrar órdenes propuestas (ver apartado 6). Dinero real desactivado.
-- **Riesgos**: concentración, sectores, divisas, correlación, volatilidad, VaR, crisis, fiscalidad, límites,
+- **Riesgos**: concentración, sectores, divisas, correlación, volatilidad, VaR, crisis, fiscalidad, límites (incluidos
+  los del satélite),
   modo solo lectura y parada de emergencia.
 - **Asistente**, **Informes**, **Equipo** (agentes y tareas), **Movimientos** (alta manual e importación CSV), **Ajustes**.
 

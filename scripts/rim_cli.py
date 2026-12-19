@@ -17,6 +17,8 @@ Uso:
   python scripts/rim_cli.py perfil
   python scripts/rim_cli.py estrategia
   python scripts/rim_cli.py simular --inicial 10000 --mensual 300 --anios 20 --rent 0.06
+  python scripts/rim_cli.py plan TICKER                     (PROPUESTA de tamaño, stop, objetivo y salida)
+  python scripts/rim_cli.py nucleo                          (reparto núcleo/satélite, límites y alertas)
   python scripts/rim_cli.py sincronizar [--completo]        (descarga datos de fuentes gratuitas)
   python scripts/rim_cli.py guardar-analisis TICKER FICHERO.md --fuentes "SEC 10-K 2025, IR"   (guarda un análisis)
   python scripts/rim_cli.py proponer-orden TICKER buy|sell CANTIDAD --precio P --motivo "..." --riesgos "..."
@@ -40,7 +42,7 @@ if _VENV_PY.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve(
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ.setdefault("FASTAPI_OTEL_AUTO_CONFIGURE", "false")
 
-from rim import agents, analysis, audit, db, orders, risk, simulator, state, strategy, technical  # noqa: E402
+from rim import agents, analysis, audit, coresat, db, orders, risk, simulator, sizing, state, strategy, technical  # noqa: E402
 from rim.data import macro  # noqa: E402
 from rim.security import clean_external_text  # noqa: E402
 
@@ -74,8 +76,9 @@ def main():
     init_app_state(start_scheduler=False)
     ap = argparse.ArgumentParser(description="CLI de Rodrigo Investment Management")
     sp = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("resumen", "posiciones", "riesgos", "macro", "perfil", "estrategia"):
+    for c in ("resumen", "posiciones", "riesgos", "macro", "perfil", "estrategia", "nucleo"):
         sp.add_parser(c)
+    pl = sp.add_parser("plan"); pl.add_argument("ticker")
     op = sp.add_parser("oportunidades"); op.add_argument("--horizonte", choices=["corto", "medio", "largo"], default="medio")
     tc = sp.add_parser("tecnico"); tc.add_argument("ticker")
     cp = sp.add_parser("comparar"); cp.add_argument("tickers", nargs="+")
@@ -96,6 +99,11 @@ def main():
         st = state.current(); out({"resumen": st["summary"], "rentabilidades": state.returns()})
     elif a.cmd == "posiciones":
         out(state.current()["positions"])
+    elif a.cmd == "plan":       # PROPUESTA de tamaño, stop, objetivo y revisión de salida; no crea órdenes
+        out(sizing.position_plan(a.ticker))
+    elif a.cmd == "nucleo":     # reparto núcleo/satélite, límites, alertas y núcleo propuesto
+        cs = coresat.status(state.current(), state.instruments())
+        out({**cs, "nucleo_propuesto": coresat.core_plan(db.get_setting("profile", {}) or {}, cs["total_eur"], cs["policy"])})
     elif a.cmd == "riesgos":
         r = risk.analyze(state.current()); r.pop("correlation", None); out(r)
     elif a.cmd == "fundamentales":

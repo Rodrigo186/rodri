@@ -21,11 +21,13 @@ Claude Code es la única IA del sistema (no hay Ollama ni otros modelos).
 - Datos locales (JSON) con `python scripts/rim_cli.py …`:
   | Comando | Para qué |
   |---|---|
-  | `oportunidades --horizonte corto\|medio\|largo` | Cribado del universo con puntuación por horizonte |
-  | `tecnico T` | Medias, RSI, MACD, Bollinger, volatilidad, máximos/mínimos y distribución histórica P10/P50/P90 |
+  | `oportunidades --horizonte corto\|medio\|largo` | Cribado del universo ordenado por puntuación y rentabilidad por unidad de riesgo |
+  | `tecnico T` | Medias, RSI, MACD, Bollinger, volatilidad, distribución histórica P10/P50/P90 y riesgo a 3 años (Sharpe, Sortino, caída máxima, beta, correlación con la cartera) |
   | `fundamentales T` | Estados financieros SEC EDGAR, ratios, valoración y escenarios |
   | `comparar T1 T2 …` | Fundamentales + técnico + riesgo/rentabilidad lado a lado |
-  | `backtest "T1:60,T2:40" --anios 5` | Simulación histórica de una cartera (SIMULADA, sin dividendos ni costes) |
+  | `backtest "T1:60,T2:40" --anios 5` | Simulación histórica (SIMULADA) con dividendos, comisiones, IRPF e índice de referencia; `--sin-dividendos`, `--sin-costes`, `--sin-impuestos`, `--referencia T` |
+  | `plan T` | PROPUESTA de cuánto comprar, stop, objetivo y revisión de salida según el perfil y los límites (no crea órdenes) |
+  | `nucleo` | Reparto núcleo/satélite actual, límites, alertas y núcleo de ETF propuesto |
   | `simular`, `estrategia`, `perfil` | Proyecciones con hipótesis, carteras modelo y perfil |
   | `resumen`, `posiciones`, `riesgos`, `noticias`, `macro` | Estado de la cartera, riesgos, noticias y macro |
   | `sincronizar [--completo]` | Descarga datos públicos gratuitos (Yahoo, BCE, SEC, FRED, RSS) |
@@ -70,7 +72,8 @@ Antes de una conclusión importante, pásala por el agente **auditor** (y por **
 7. No afirmes que algo funciona sin haberlo comprobado.
 
 ## Desarrollo
-- Backend FastAPI en `backend/rim/` (`technical.py` = análisis técnico y backtest), frontend SPA en `frontend/`, tests en `tests/`.
+- Backend FastAPI en `backend/rim/` (`technical.py` = análisis técnico, métricas de riesgo y backtest; `sizing.py` = tamaño
+  de posición, stop, objetivo y salidas; `coresat.py` = núcleo + satélite), frontend SPA en `frontend/`, tests en `tests/`.
 - Tests: `python -m pytest -q`. Demo con datos ficticios: `python run.py --demo --port 8766`.
 - Plugins solo de este proyecto (`.claude/settings.json`): claude-mem (memoria entre sesiones, local, telemetría desactivada) y
   claude-code-setup (recomendaciones de automatización). Complementos de Windows: `scripts/windows/instalar_complementos.bat`.
