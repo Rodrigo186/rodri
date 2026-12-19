@@ -207,3 +207,33 @@ def test_inversiones_una_a_una_cuadran_con_el_resumen(demo_client):
     assert abs(sum(i["value_eur"] for i in abiertas) - s["market_value_eur"]) < 0.01
     assert abs(sum(i["realized_eur"] for i in inv) - s["realized_pnl_eur"]) < 0.01
     assert d["first_deposit"]["amount_eur"] > 0
+
+
+def test_refuerzos_de_seguridad_informes_ajustes_y_host(demo_client, monkeypatch):
+    c = demo_client
+    # el tipo de informe forma parte del nombre de un fichero: solo los tres previstos
+    for malo in ("x/../../CLAUDE", "..\\..\\x", "anual", "", None, 7):
+        assert c.post("/api/reports", json={"kind": malo}).status_code == 400, malo
+    assert c.post("/api/reports", json={"kind": "semanal"}).status_code == 200
+    from rim import reports
+    with pytest.raises(ValueError):
+        reports.generate("../fuera")
+    # ajustes del asistente: valores acotados y solo claves conocidas
+    ok = {"provider": "claude_cli", "claude_model": "claude-opus-4-5[1m]", "claude_skills": True, "timeout_s": 300}
+    assert c.put("/api/settings", json={"llm": {**ok, "extra": "<img src=x>"}}).status_code == 200
+    assert c.get("/api/settings").json()["llm"] == ok
+    for malo in ({**ok, "timeout_s": "\"><script>"}, {**ok, "timeout_s": 0}, {**ok, "timeout_s": True}, {**ok, "claude_model": "--dangerously x"},
+                 {**ok, "claude_model": "a" * 200}, {**ok, "provider": "otro"}, "texto", [1]):
+        assert c.put("/api/settings", json={"llm": malo}).status_code == 400, malo
+    assert c.get("/api/settings").json()["llm"] == ok                       # un intento rechazado no cambia nada
+    assert c.put("/api/settings", json={"llm": {**ok, "claude_skills": "sí"}}).json()["llm"]["claude_skills"] is False
+    assert c.put("/api/settings", json={"news_feeds": "https://x"}).status_code == 400
+    assert c.put("/api/settings", json={"news_feeds": ["https://x"]}).status_code == 400
+    assert c.put("/api/settings", json={"fee_model": "gratis"}).status_code == 400
+    assert c.put("/api/settings", json={"sec_contact": "a\r\nX-Inyectada: 1"}).status_code == 400
+    # el nombre de host del cliente de pruebas no se admite fuera de las pruebas
+    from rim import main
+    monkeypatch.setattr(main, "ALLOWED_HOSTS", {"127.0.0.1", "localhost"})
+    assert c.get("/api/auth/status").status_code == 403
+    assert c.get("/api/auth/status", headers={"host": "127.0.0.1:8765"}).status_code == 200
+    assert c.get("/api/auth/status", headers={"host": "evil.example"}).status_code == 403

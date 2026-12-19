@@ -6,6 +6,8 @@ from .fmt import eur, num, pct
 import json
 import logging
 import logging.handlers
+import re
+import sys
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Any
@@ -61,7 +63,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=APP_NAME, version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
-ALLOWED_HOSTS = {"127.0.0.1", "localhost", "testserver"}
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+if "pytest" in sys.modules:   # nombre que usa el cliente de pruebas; fuera de las pruebas no se admite
+    ALLOWED_HOSTS.add("testserver")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
        "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
@@ -792,7 +796,10 @@ def get_report(rid: int, s=S):
 
 @app.post("/api/reports")
 def make_report(body: dict = Body(default={}), s=S):
-    return reports.generate(body.get("kind", "diario"))
+    kind = body.get("kind", "diario")
+    if kind not in ("diario", "semanal", "mensual"):   # el tipo forma parte del nombre del fichero del informe
+        raise HTTPException(400, "Tipo de informe no válido")
+    return reports.generate(kind)
 
 # ------------------------------------------------------------------ agentes / tareas / sistema
 
@@ -925,11 +932,17 @@ def put_settings(body: dict = Body(...), s=S):
         if k not in SETTING_KEYS:
             raise HTTPException(400, f"Ajuste no permitido: {k}")
         if k == "news_feeds":
+            if not isinstance(v, list) or not all(isinstance(f, dict) for f in v):
+                raise HTTPException(400, "Lista de fuentes no válida")
             for f in v:
                 if not str(f.get("url", "")).startswith("https://"):
                     raise HTTPException(400, "Las fuentes deben usar https://")
-        if k == "llm" and v.get("provider") not in (None, "claude_cli", "off"):
-            raise HTTPException(400, "Proveedor no válido")
+        if k == "llm":
+            v = _clean_llm(v)
+        if k in ("fee_model", "automation") and not isinstance(v, dict):
+            raise HTTPException(400, f"Valor no válido para {k}")
+        if k == "sec_contact" and (not isinstance(v, str) or len(v) > 200 or any(ord(c) < 32 for c in v)):
+            raise HTTPException(400, "Contacto no válido")
         if k == "broker" and v != "manual":
             raise HTTPException(400, "Solo está disponible el adaptador manual.")
         db.set_setting(k, v)
@@ -937,6 +950,22 @@ def put_settings(body: dict = Body(...), s=S):
             _apply_user_agent()
     audit.record(s["username"], "ajustes.actualizados", {"keys": list(body)})
     return get_settings(s)
+
+
+def _clean_llm(v: Any) -> dict:
+    """Ajustes del asistente: solo las claves conocidas y con valores acotados (acaban en la línea de órdenes de Claude)."""
+    if not isinstance(v, dict):
+        raise HTTPException(400, "Ajustes del asistente no válidos")
+    if v.get("provider") not in (None, "claude_cli", "off"):
+        raise HTTPException(400, "Proveedor no válido")
+    model = str(v.get("claude_model") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,79}|", model):
+        raise HTTPException(400, "Nombre de modelo no válido")
+    t = v.get("timeout_s", 240)
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 10 <= t <= 1800:
+        raise HTTPException(400, "El tiempo máximo debe estar entre 10 y 1800 segundos")
+    return {"provider": v.get("provider") or "claude_cli", "claude_model": model, "claude_skills": v.get("claude_skills") is True,
+            "timeout_s": int(t)}
 
 
 def _apply_user_agent():

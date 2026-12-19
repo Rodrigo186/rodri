@@ -268,6 +268,11 @@ def test_api_plan_nucleo_satelite_y_limites(demo_client):
     r = c.get("/api/risk").json()
     assert r["core_satellite"]["satellite_pct"] == pytest.approx(cs["satellite_pct"])
     assert len([f for f in r["findings"] if f.get("kind") == "nucleo-satelite"]) == len(cs["breaches"])
+    # y el agente de riesgos las convierte en alertas del panel
+    c.post("/api/agents/riesgos/run")
+    avisos = c.get("/api/alerts").json()
+    avisos = avisos.get("alerts", avisos) if isinstance(avisos, dict) else avisos
+    assert any(a.get("kind") == "nucleo-satelite" and a.get("level") == "alta" for a in avisos)
     # el titular puede fijar su propio límite; los valores absurdos se rechazan
     lim = c.get("/api/risk").json()["limits"]
     assert c.put("/api/risk/limits", json={**lim, "max_satellite_pct": 0.5}).status_code == 200

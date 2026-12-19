@@ -10,6 +10,8 @@ from .data import macro
 
 
 def generate(kind: str = "diario") -> dict:
+    if kind not in ("diario", "semanal", "mensual"):
+        raise ValueError("Tipo de informe no válido")
     days = {"diario": 1, "semanal": 7, "mensual": 31}.get(kind, 1)
     st = state.current()
     s = st["summary"]

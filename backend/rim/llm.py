@@ -55,7 +55,8 @@ def ask_claude(prompt: str, system: str = SYSTEM) -> str:
     s = settings()
     cmd = [exe, "-p", "--output-format", "json", "--no-session-persistence", "--append-system-prompt", system]
     if s.get("claude_skills"):
-        # Solo herramientas de lectura dentro del proyecto: skills instaladas y ficheros locales.
+        # Solo herramientas de lectura (skills instaladas y ficheros locales), sin terminal, escritura ni red.
+        # OJO: Read/Grep/Glob no quedan limitados a la carpeta del proyecto; se aplican las reglas de .claude/settings.json.
         cmd += ["--tools", "Read,Grep,Glob,Skill", "--allowedTools", "Read,Grep,Glob,Skill", "--permission-mode", "dontAsk"]
     else:
         cmd += ["--tools", ""]
