@@ -109,8 +109,19 @@ def _checks(ticker: str, side: str, qty: float, price: float, ccy: str, exclude_
     if side == "buy":
         w = alloc[ticker] / total if total else 0
         cap = lim["max_etf_position_pct"] if inst.get("type") in ("etf", "fund") else lim["max_position_pct"]
-        if w > cap:
-            warnings.append(f"Tras la compra {ticker} pesaría {pct(w, 1)} del patrimonio (límite orientativo {pct(cap, 0)}).")
+        if w > cap + 1e-9:
+            errors.append(f"Tras la compra {ticker} pesaría {pct(w, 1)} del patrimonio (límite {pct(cap, 0)}). "
+                          "Reduce la cantidad o cambia el límite en Riesgos.")
+        sector = inst.get("sector") or "Sin clasificar"
+        if (inst.get("type") or "stock") == "stock" and sector == "Sin clasificar":
+            warnings.append(f"{ticker} no tiene sector asignado: no se puede comprobar el límite por sector.")
+        elif (inst.get("type") or "stock") == "stock" and sector != "Diversificado":
+            # sobre el patrimonio total (como el límite por posición), para no bloquear las primeras compras
+            in_sector = sum(p["market_value_eur"] or 0 for p in pos if p.get("sector") == sector and p["ticker"] != ticker) + alloc[ticker]
+            ws = in_sector / total if total else 0
+            if ws > lim["max_sector_pct"] + 1e-9:
+                errors.append(f"Tras la compra el sector {sector} supondría el {pct(ws, 1)} del patrimonio "
+                              f"(límite {pct(lim['max_sector_pct'], 0)}).")
     q = db.q1("SELECT ts, check_diff_pct FROM quotes WHERE ticker=?", (ticker,))
     if q and q["check_diff_pct"] and q["check_diff_pct"] > 0.02:
         warnings.append(f"La cotización de {ticker} difiere un {pct(q['check_diff_pct'], 1)} entre fuentes: verifica el precio en tu bróker.")

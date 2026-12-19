@@ -86,7 +86,7 @@ Desde el móvil o la tableta: solo si estás en el mismo ordenador o con el acce
   resultado por año y por mitades, y avisos de sobreajuste (periodo corto, sesgo de selección, concentración…).
   **Simulado ≠ real**: usa precios pasados y supuestos simplificados; no predice resultados futuros.
 - **Operaciones**: preparar, revisar, aprobar, rechazar y registrar órdenes propuestas (ver apartado 6). Dinero real desactivado.
-- **Riesgos**: concentración, sectores, divisas, correlación, volatilidad, VaR, crisis, fiscalidad, límites (incluidos
+- **Riesgos**: concentración, sectores, divisas, correlación, volatilidad, VaR, crisis, fiscalidad (con arrastre de pérdidas de los cuatro años anteriores), límites (incluidos
   los del satélite),
   modo solo lectura y parada de emergencia.
 - **Asistente**, **Informes**, **Equipo** (agentes y tareas), **Movimientos** (alta manual e importación CSV), **Ajustes**.
@@ -106,7 +106,8 @@ Cuando decidas qué plataformas conectar, se añadirá el adaptador correspondie
 1. Se prepara la orden (tú o un agente). Antes de crearla se muestra: activo, tipo, acciones, precio, total,
    comisiones estimadas, justificación, riesgos, efectivo restante y la distribución resultante.
 2. Controles automáticos: efectivo suficiente (sin apalancamiento, contando otras compras pendientes), sin ventas
-   en corto, sin duplicados, límites por orden y por día, tipos de activo permitidos, modo solo lectura y parada
+   en corto, sin duplicados, límites por orden y por día, peso máximo por posición y por sector en las compras
+   (sobre el patrimonio), tipos de activo permitidos, modo solo lectura (desactivarlo pide tu contraseña) y parada
    de emergencia.
 3. Aprobación: tu contraseña + escribir la frase `APROBAR <número>`. Se revalida todo y se bloquea si el precio
    se ha movido más de un 5 %. Las órdenes caducan a las 72 h.

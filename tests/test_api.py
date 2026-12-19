@@ -48,12 +48,12 @@ def test_login_lockout(demo_client):
 def test_order_lifecycle_and_safeguards(demo_client):
     c = demo_client
     cash0 = c.get("/api/dashboard").json()["summary"]["cash_eur"]
-    pv = c.post("/api/orders/preview", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 3}).json()
+    pv = c.post("/api/orders/preview", json={"ticker": "DEMO-BETA", "side": "buy", "quantity": 3}).json()
     assert not pv["errors"] and pv["cash_after_eur"] == pytest.approx(cash0 - pv["gross_eur"] - pv["fees_eur"])
-    o = c.post("/api/orders", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 3, "rationale": "test"}).json()
+    o = c.post("/api/orders", json={"ticker": "DEMO-BETA", "side": "buy", "quantity": 3, "rationale": "test"}).json()
     assert o["status"] == "pendiente"
     # duplicado
-    assert c.post("/api/orders", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 1}).status_code == 400
+    assert c.post("/api/orders", json={"ticker": "DEMO-BETA", "side": "buy", "quantity": 1}).status_code == 400
     # importe superior al efectivo (sin apalancamiento)
     r = c.post("/api/orders", json={"ticker": "DEMO-ALFA", "side": "buy", "quantity": 10 ** 6})
     assert r.status_code == 400 and "efectivo" in r.json()["detail"]
@@ -84,13 +84,13 @@ def test_read_only_and_kill_switch(demo_client):
     c = demo_client
     c.post("/api/safety", json={"read_only": True})
     assert c.post("/api/orders", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 1}).status_code == 400
-    c.post("/api/safety", json={"read_only": False})
+    c.post("/api/safety", json={"read_only": False, "password": PW})
     c.post("/api/safety", json={"kill_switch": True})
     assert c.post("/api/orders/preview", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 1}).status_code == 400
     assert c.post("/api/sync", json={}).status_code == 423
     assert c.post("/api/agents/auditor/run").status_code == 423
     assert c.post("/api/chat", json={"message": "hola"}).json()["provider"] in ("error", "Respuesta local (sin IA)")
-    assert c.post("/api/safety", json={"kill_switch": False}).status_code == 401
+    assert c.post("/api/safety", json={"kill_switch": False}).status_code == 403
     assert c.post("/api/safety", json={"kill_switch": False, "password": PW}).json()["kill_switch"] is False
 
 

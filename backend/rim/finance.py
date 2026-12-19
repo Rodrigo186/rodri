@@ -71,6 +71,33 @@ class Book:
     warnings: list[str]
 
 
+def adjust_for_splits(transactions: Iterable[dict], splits: Iterable[dict], today: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Expresa las operaciones anteriores a un split en acciones de hoy (cantidad × ratio, precio ÷ ratio).
+
+    Un split con fecha D afecta a las operaciones con fecha anterior a D. El importe (cantidad × precio) no cambia,
+    así que el efectivo y el coste no varían; las cantidades casan con la cotización actual y con los cierres
+    históricos de Yahoo, que ya vienen ajustados por splits. Devuelve (operaciones, ajustes aplicados).
+    """
+    by_tk: dict[str, list[tuple[str, float]]] = defaultdict(list)
+    for s in splits:
+        r = float(s.get("ratio") or 0)
+        if r > 0 and abs(r - 1) > 1e-12 and (not today or s["date"][:10] <= today):
+            by_tk[s["ticker"].upper()].append((s["date"][:10], r))
+    out, applied = [], {}
+    for t in transactions:
+        f, hits = 1.0, []
+        for d, r in by_tk.get((t["ticker"] or "").upper(), []):
+            if t["date"][:10] < d:
+                f *= r
+                hits.append((d, r))
+        if f != 1.0:
+            t = {**t, "quantity": float(t["quantity"]) * f, "price": float(t["price"]) / f, "split_factor": f}
+            for d, r in hits:
+                applied[(t["ticker"].upper(), d)] = r
+        out.append(t)
+    return out, [{"ticker": k[0], "date": k[1], "ratio": v} for k, v in sorted(applied.items())]
+
+
 def build_book(transactions: Iterable[dict], cash_movements: Iterable[dict], until: str | None = None) -> Book:
     """Reproduce el historial hasta 'until' (incluido) y devuelve lotes abiertos, realizados y efectivo."""
     events = []

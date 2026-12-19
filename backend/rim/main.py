@@ -678,8 +678,27 @@ def put_limits(body: dict = Body(...), s=S):
 def get_tax(year: int | None = None, s=S):
     y = year or date.today().year
     st = state.current()
-    divs = sum(m["amount_eur"] for m in db.q("SELECT amount_eur FROM cash_movements WHERE type IN ('dividend','interest') AND substr(date,1,4)=?", (str(y),)))
-    return risk.tax_report(st["realized"], divs, y, db.q("SELECT * FROM transactions"))
+    inc = {int(r["y"]): r["s"] for r in db.q("SELECT substr(date,1,4) y, SUM(amount_eur) s FROM cash_movements "
+                                             "WHERE type IN ('dividend','interest') GROUP BY substr(date,1,4)")}
+    return risk.tax_report(st["realized"], inc.get(y, 0.0), y, db.q("SELECT * FROM transactions"),
+                           income_by_year=inc, prior_losses=db.get_setting("irpf_prior_losses", {}))
+
+
+@app.put("/api/tax/prior-losses")
+def put_prior_losses(body: dict = Body(...), s=S):
+    """Pérdidas pendientes de compensar de declaraciones anteriores (año de origen → importe en euros)."""
+    this = date.today().year
+    clean = {}
+    for k, v in body.items():
+        if not (isinstance(k, str) and k.isdigit() and this - 1 - risk.CARRY_YEARS <= int(k) < this):
+            raise HTTPException(400, f"Año no válido: {k}. Solo cuentan los cuatro ejercicios anteriores.")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 <= v <= 1e9):
+            raise HTTPException(400, f"Importe no válido para {k}")
+        if v > 0:
+            clean[k] = float(v)
+    db.set_setting("irpf_prior_losses", clean)
+    audit.record(s["username"], "irpf.perdidas_anteriores", clean)
+    return clean
 
 
 @app.get("/api/core-satellite")
@@ -978,12 +997,15 @@ def _apply_user_agent():
 def safety(body: dict = Body(...), s=S):
     """Modo solo lectura y botón de parada de emergencia."""
     if "read_only" in body:
-        db.set_setting("read_only", bool(body["read_only"]))
-        audit.record(s["username"], "modo_solo_lectura", {"on": bool(body["read_only"])})
+        ro = bool(body["read_only"])
+        if not ro and db.get_setting("read_only", False) and not auth.check_password(s["username"], body.get("password", "")):
+            raise HTTPException(403, "Para desactivar el modo solo lectura introduce tu contraseña.")
+        db.set_setting("read_only", ro)
+        audit.record(s["username"], "modo_solo_lectura", {"on": ro})
     if "kill_switch" in body:
         on = bool(body["kill_switch"])
         if not on and not auth.check_password(s["username"], body.get("password", "")):
-            raise HTTPException(401, "Para desactivar la parada de emergencia introduce tu contraseña.")
+            raise HTTPException(403, "Para desactivar la parada de emergencia introduce tu contraseña.")
         db.set_setting("kill_switch", on)
         audit.record(s["username"], "parada_emergencia", {"on": on})
         if on:

@@ -39,17 +39,26 @@ export default async function (view, _arg, alive) {
         <label class="f">Máx. parte satélite (% patrimonio)<input name="max_satellite_pct" type="number" min="0" max="100" step="1" value="${+(L.max_satellite_pct * 100).toFixed(2)}"><span class="help">Ideas concretas: acciones y ETF sectoriales. ${r.core_satellite ? "Ahora " + pct(r.core_satellite.satellite_pct, 1) + "; " + esc(r.core_satellite.policy.source) + "." : ""}</span></label>
         <label class="f">Máx. por idea satélite (%)<input name="max_satellite_position_pct" type="number" min="0" max="100" step="0.5" value="${+(L.max_satellite_position_pct * 100).toFixed(2)}"><span class="help">Peso máximo de cada idea sobre el patrimonio.</span></label>
         <div><button class="btn primary">Guardar límites</button></div></form>
-      <div class="xs muted" style="margin-top:8px">Las órdenes que superen el efectivo, el límite por orden o el diario se bloquean. Solo se permiten acciones, ETF y fondos al contado. El reparto entre núcleo y satélite se ve en <a class="link" href="#/estrategia">Estrategia</a>.</div></div>
+      <div class="xs muted" style="margin-top:8px">Las órdenes que superen el efectivo, el límite por orden, el diario o, en compras, el peso máximo por posición o por sector (sobre el patrimonio) se bloquean. Solo se permiten acciones, ETF y fondos al contado. El reparto entre núcleo y satélite se ve en <a class="link" href="#/estrategia">Estrategia</a>.</div></div>
   </div>
   <div class="card" style="margin-top:16px"><div class="card-head"><h2>Fiscalidad española estimada · ${tax.year}</h2><span class="badge amber">Orientativo</span></div>
     <div class="grid g4"><div class="kpi"><div class="label">Ganancias realizadas</div><div class="value pos">${eur(tax.realized_gains_eur)}</div></div>
       <div class="kpi"><div class="label">Pérdidas realizadas</div><div class="value neg">${eur(tax.realized_losses_eur)}</div></div>
       <div class="kpi"><div class="label">Dividendos e intereses</div><div class="value">${eur(tax.dividends_eur)}</div></div>
       <div class="kpi"><div class="label">IRPF base del ahorro estimado</div><div class="value">${eur(tax.estimated_tax_eur)}</div><div class="hint">Base ${eur(tax.taxable_base_eur)} · tramos 19-30 %</div></div></div>
-    ${tax.pending_losses_eur > 0.005 ? `<div class="notice small" style="margin-top:12px">Pérdidas compensadas este año con dividendos e intereses: <b>${eur(tax.loss_offset_eur)}</b> (máximo el 25 %). Quedan <b>${eur(tax.pending_losses_eur)}</b> de pérdidas pendientes para los cuatro años siguientes.</div>` : ""}
+    ${tax.loss_offset_eur > 0.005 ? `<div class="notice small" style="margin-top:12px">Pérdidas del año compensadas con dividendos e intereses: <b>${eur(tax.loss_offset_eur)}</b> (máximo el 25 %).</div>` : ""}
+    ${tax.carry_used_eur > 0.005 ? `<div class="notice small" style="margin-top:12px">Pérdidas de años anteriores compensadas este año: <b>${eur(tax.carry_used_eur)}</b>.</div>` : ""}
+    ${tax.expired_losses_eur > 0.005 ? `<div class="notice warn small" style="margin-top:12px">Pérdidas caducadas (más de cuatro años): <b>${eur(tax.expired_losses_eur)}</b>.</div>` : ""}
+    ${tax.pending_losses_eur > 0.005 ? `<div class="notice small" style="margin-top:12px">Quedan <b>${eur(tax.pending_losses_eur)}</b> de pérdidas pendientes: ${tax.pending_losses_by_year.map((p) => `${eur(p.amount_eur)} de ${p.year} (hasta ${p.last_year})`).join("; ")}.</div>` : ""}
+    <form id="prior" class="row small" style="margin-top:12px;flex-wrap:wrap;gap:8px;align-items:flex-end"><span class="muted" style="flex-basis:100%">Pérdidas pendientes de compensar de declaraciones anteriores, por año de origen. Indica solo las que NO salgan de operaciones registradas aquí (las de la plataforma ya se arrastran solas):</span>
+      ${[1, 2, 3, 4].map((k) => tax.year - k).map((y) => `<label class="f" style="max-width:130px">${y}<input name="${y}" type="number" min="0" step="0.01" value="${(tax.prior_losses_eur || {})[y] ?? ""}"></label>`).join("")}
+      <button class="btn">Guardar</button></form>
     ${tax.two_month_rule_warnings.length ? `<div class="notice warn small" style="margin-top:12px"><b>Regla de los dos meses:</b> ${tax.two_month_rule_warnings.map((w) => `${esc(w.ticker)} (${eur(w.loss_eur)} el ${esc(w.date)}, recompras ${esc(w.rebuy_dates.join(", "))})`).join("; ")}</div>` : ""}
     <ul class="xs muted" style="margin-top:12px">${tax.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
   view.querySelector("#run").onclick = (e) => busy(e.currentTarget, async () => { const x = await api("/agents/riesgos/run", { method: "POST" }); toast(`${x.findings.length} incidencias; alertas actualizadas`); window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  view.querySelector("#prior").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const b = {}; for (const el of e.target.elements) if (el.name && el.value !== "") b[el.name] = +el.value;
+    await api("/tax/prior-losses", { method: "PUT", body: b }); toast("Pérdidas anteriores guardadas"); window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
   view.querySelector("#lim").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
     const f = e.target, b = {}; for (const el of f.elements) if (el.name) b[el.name] = el.name.endsWith("_pct") ? +el.value / 100 : +el.value;
     await api("/risk/limits", { method: "PUT", body: b }); toast("Límites guardados"); window.dispatchEvent(new HashChangeEvent("hashchange")); }); };

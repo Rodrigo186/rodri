@@ -14,13 +14,19 @@ def instruments() -> dict[str, dict]:
     return {r["ticker"]: r for r in db.q("SELECT * FROM instruments")}
 
 
+def transactions() -> tuple[list[dict], list[dict]]:
+    """Operaciones registradas, expresadas en acciones posteriores a los splits conocidos (tabla splits)."""
+    return finance.adjust_for_splits(db.q("SELECT * FROM transactions ORDER BY date, id"),
+                                     db.q("SELECT ticker, date, ratio FROM splits"), date.today().isoformat())
+
+
 def load_book(until: str | None = None) -> finance.Book:
-    return finance.build_book(db.q("SELECT * FROM transactions ORDER BY date, id"),
-                              db.q("SELECT * FROM cash_movements ORDER BY date, id"), until)
+    return finance.build_book(transactions()[0], db.q("SELECT * FROM cash_movements ORDER BY date, id"), until)
 
 
 def current() -> dict:
     book = load_book()
+    split_adj = transactions()[1]
     quotes = {r["ticker"]: r for r in db.q("SELECT * FROM quotes")}
     pos = finance.positions(book, quotes, fx.latest(), instruments())
     summ = finance.summary(book, pos)
@@ -29,6 +35,7 @@ def current() -> dict:
     summ["last_sync"] = last_sync
     summ["oldest_quote"] = min(q_ts) if q_ts else None
     summ["fx"] = {k: v for k, v in fx.latest().items() if k != "EUR"}
+    summ["split_adjustments"] = split_adj
     return {"summary": summ, "positions": pos, "realized": [r.__dict__ for r in book.realized]}
 
 
@@ -36,11 +43,11 @@ def history(step_days: int = 1) -> list[dict]:
     """Serie de patrimonio. Se cachea 5 min; se marca 'partial' cuando falta algún precio histórico."""
     key = ("hist", step_days, db.q1("SELECT COUNT(*) n, MAX(id) m FROM transactions")["m"],
            db.q1("SELECT COUNT(*) n FROM cash_movements")["n"], db.q1("SELECT COUNT(*) n FROM prices")["n"],
-           db.q1("SELECT COUNT(*) n FROM fx_rates")["n"])
+           db.q1("SELECT COUNT(*) n FROM fx_rates")["n"], db.q1("SELECT COUNT(*) n FROM splits")["n"])
     hit = _cache.get("hist")
     if hit and hit[0] == key and time.time() - hit[1] < 300:
         return hit[2]
-    txs = db.q("SELECT * FROM transactions ORDER BY date, id")
+    txs = transactions()[0]
     cms = db.q("SELECT * FROM cash_movements ORDER BY date, id")
     tickers = sorted({t["ticker"] for t in txs})
     ps = {tk: finance.Series([(r["date"], r["close"]) for r in db.q("SELECT date, close FROM prices WHERE ticker=?", (tk,))])

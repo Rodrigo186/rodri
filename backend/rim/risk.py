@@ -92,7 +92,56 @@ def savings_base(net_gains: float, capital_income: float) -> dict:
     return {"base_eur": base, "offset_eur": offset, "pending_losses_eur": pending}
 
 
-def tax_report(realized: list[dict], dividends_eur: float, year: int, transactions: list[dict]) -> dict:
+CARRY_YEARS = 4  # art. 49 LIRPF: los saldos negativos se compensan en los cuatro ejercicios siguientes
+
+
+def carry_forward(year: int, gains_by_year: dict[int, float], income_by_year: dict[int, float],
+                  prior_losses: dict[int, float] | None = None) -> dict:
+    """Recorre los ejercicios hasta 'year' arrastrando los saldos negativos pendientes (art. 49 LIRPF).
+
+    Cada año: primero se integra y compensa el propio ejercicio (savings_base); después los saldos negativos
+    pendientes de los cuatro años anteriores, del más antiguo al más reciente, se compensan con el saldo positivo
+    de ganancias y, si sobra, hasta el 25 % del saldo positivo de rendimientos (límite compartido con el del año).
+    'prior_losses' son pérdidas pendientes de declaraciones anteriores a la plataforma, por año de origen.
+    Simplificación: los saldos negativos de rendimientos se arrastran junto con los de ganancias.
+    """
+    prior = {int(k): float(v) for k, v in (prior_losses or {}).items() if float(v) > 0}
+    years = sorted(set(gains_by_year) | set(income_by_year) | set(prior) | {year})
+    carries: list[list] = []  # [año de origen, importe pendiente]
+    res = None
+    for y in range(years[0], year + 1):
+        if y in prior:
+            carries.append([y, prior[y]])
+        expired = sum(c[1] for c in carries if y - c[0] > CARRY_YEARS)
+        carries = [c for c in carries if y - c[0] <= CARRY_YEARS and c[1] > 1e-9]
+        g, r = float(gains_by_year.get(y, 0.0)), float(income_by_year.get(y, 0.0))
+        sb = savings_base(g, r)
+        if g < 0 < r:
+            gb, rb, cross = 0.0, r - sb["offset_eur"], 0.25 * r - sb["offset_eur"]
+        elif r < 0 < g:
+            gb, rb, cross = g - sb["offset_eur"], 0.0, 0.0
+        else:
+            gb, rb = max(g, 0.0), max(r, 0.0)
+            cross = 0.25 * rb
+        used = 0.0
+        for c in [c for c in carries if c[0] < y]:
+            a = min(c[1], gb); gb -= a; c[1] -= a; used += a
+            b = min(c[1], cross, rb); rb -= b; cross -= b; c[1] -= b; used += b
+        carries = [c for c in carries if c[1] > 1e-9]
+        if sb["pending_losses_eur"] > 1e-9:
+            same = next((c for c in carries if c[0] == y), None)  # p. ej. pérdidas previas indicadas del mismo año
+            if same:
+                same[1] += sb["pending_losses_eur"]
+            else:
+                carries.append([y, sb["pending_losses_eur"]])
+        res = {"base_eur": gb + rb, "offset_eur": sb["offset_eur"], "carry_used_eur": used, "expired_eur": expired,
+               "pending": [{"year": c[0], "amount_eur": c[1], "last_year": c[0] + CARRY_YEARS} for c in carries]}
+    res["pending_losses_eur"] = sum(p["amount_eur"] for p in res["pending"])
+    return res
+
+
+def tax_report(realized: list[dict], dividends_eur: float, year: int, transactions: list[dict],
+               income_by_year: dict[int, float] | None = None, prior_losses: dict[int, float] | None = None) -> dict:
     rows = [r for r in realized if r["date"][:4] == str(year)]
     gains = sum(r["gain_eur"] for r in rows if r["gain_eur"] > 0)
     losses = sum(r["gain_eur"] for r in rows if r["gain_eur"] < 0)
@@ -112,17 +161,28 @@ def tax_report(realized: list[dict], dividends_eur: float, year: int, transactio
             two_month.append({"ticker": r["ticker"], "date": r["date"], "loss_eur": r["gain_eur"],
                               "rebuy_dates": [t["date"][:10] for t in rebuys]})
     net = gains + losses
-    sb = savings_base(net, dividends_eur)
+    gains_by_year: dict[int, float] = {}
+    for r in realized:
+        y = int(r["date"][:4])
+        if y <= year:
+            gains_by_year[y] = gains_by_year.get(y, 0.0) + r["gain_eur"]
+    inc = {int(k): float(v) for k, v in (income_by_year or {}).items() if int(k) <= year}
+    inc[year] = dividends_eur
+    cf = carry_forward(year, gains_by_year, inc, prior_losses)
     return {
         "year": year, "realized_gains_eur": gains, "realized_losses_eur": losses, "net_eur": net,
-        "dividends_eur": dividends_eur, "taxable_base_eur": sb["base_eur"], "loss_offset_eur": sb["offset_eur"],
-        "pending_losses_eur": sb["pending_losses_eur"], "estimated_tax_eur": spanish_savings_tax(sb["base_eur"], year),
+        "dividends_eur": dividends_eur, "taxable_base_eur": cf["base_eur"], "loss_offset_eur": cf["offset_eur"],
+        "carry_used_eur": cf["carry_used_eur"], "expired_losses_eur": cf["expired_eur"],
+        "pending_losses_eur": cf["pending_losses_eur"], "pending_losses_by_year": cf["pending"],
+        "prior_losses_eur": {str(k): float(v) for k, v in (prior_losses or {}).items()},
+        "estimated_tax_eur": spanish_savings_tax(cf["base_eur"], year),
         "two_month_rule_warnings": two_month,
         "notes": [
             "Estimación orientativa de la base del ahorro (IRPF). No sustituye a un asesor fiscal ni a los datos fiscales de tu bróker.",
             "Coste calculado por FIFO e incluye comisiones de compra y venta.",
-            "Las pérdidas netas solo compensan hasta el 25 % de los dividendos e intereses del año; el resto queda pendiente 4 años "
-            "(esta estimación no arrastra pérdidas de años anteriores ni excluye las afectadas por la regla de los dos meses).",
+            "Las pérdidas netas solo compensan hasta el 25 % de los dividendos e intereses del año; el resto queda pendiente 4 años. "
+            "Se arrastran las pérdidas de años anteriores registradas en la plataforma y las que indiques de declaraciones previas.",
+            "Las pérdidas afectadas por la regla de los dos meses se avisan pero no se excluyen del cálculo: revísalas.",
             "Dividendos extranjeros: posible doble imposición internacional deducible (límites según convenio).",
             "Los ETF no tienen régimen de traspaso sin tributar; los fondos de inversión españoles/registrados en la CNMV sí.",
         ],

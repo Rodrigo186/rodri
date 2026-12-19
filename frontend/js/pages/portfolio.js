@@ -8,6 +8,7 @@ export default async function (view, _arg, alive) {
   view.innerHTML = `
   <div class="page-head"><div><h1>Cartera</h1><div class="sub">${P.length} posiciones · valor de mercado ${eur(s.market_value_eur)} · coste ${eur(s.cost_eur)} · efectivo ${eur(s.cash_eur)}</div></div>
     <div class="actions"><a class="btn" href="#/movimientos">Registrar / importar movimientos</a><a class="btn primary" href="#/operaciones">Preparar orden</a></div></div>
+  ${(s.split_adjustments || []).length ? `<div class="notice small" style="margin-bottom:14px"><b>Splits aplicados:</b> ${s.split_adjustments.map((a) => `${esc(a.ticker)} ${a.ratio >= 1 ? num(a.ratio, 2) + " por 1" : "1 por " + num(1 / a.ratio, 2)} el ${esc(a.date)}`).join("; ")}. Las operaciones anteriores se muestran en acciones de hoy (cantidad × ratio, precio ÷ ratio; el importe no cambia). Tus registros originales no se modifican.</div>` : ""}
   <div class="card">
     <div class="row" style="margin-bottom:12px">
       <input id="q" placeholder="Buscar por nombre o ticker…" style="max-width:280px">

@@ -8,7 +8,7 @@ export default async function (view, _arg, alive) {
   <div class="grid g2">
     <div class="card"><div class="card-head"><h2>Controles de seguridad</h2></div>
       <div class="stack">
-        <label class="row"><span class="switch"><input type="checkbox" id="ro" ${s.read_only ? "checked" : ""}><span></span></span><div><b>Modo solo lectura</b><div class="xs muted">Impide preparar y aprobar órdenes. Consulta y análisis siguen activos.</div></div></label>
+        <label class="row"><span class="switch"><input type="checkbox" id="ro" ${s.read_only ? "checked" : ""}><span></span></span><div><b>Modo solo lectura</b><div class="xs muted">Impide preparar y aprobar órdenes. Consulta y análisis siguen activos. Para desactivarlo se pide la contraseña.</div></div></label>
         <div class="row"><span class="badge ${s.kill_switch ? "red" : "green"}">${s.kill_switch ? "PARADA ACTIVA" : "Sistema operativo"}</span><span class="xs muted">El botón «Parada» de la barra superior detiene órdenes, IA y automatizaciones.</span></div>
         <div class="sep"></div><h4>Cambiar contraseña</h4>
         <div class="form-grid" style="grid-template-columns:1fr 1fr"><label class="f">Actual<input type="password" id="pw0" autocomplete="current-password"></label><label class="f">Nueva (≥12, letras y números)<input type="password" id="pw1" autocomplete="new-password"></label></div>
@@ -40,7 +40,14 @@ export default async function (view, _arg, alive) {
       <div class="xs muted" style="margin-top:8px">Las copias se guardan en la carpeta backups del proyecto (se conservan las 30 últimas). Para restaurar, usa scripts\\windows\\restaurar.ps1 con la aplicación parada.</div></div>
   </div>`;
   const reload = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
-  view.querySelector("#ro").onchange = async (e) => { await api("/safety", { method: "POST", body: { read_only: e.target.checked } }); toast(e.target.checked ? "Modo solo lectura activado" : "Modo solo lectura desactivado"); };
+  view.querySelector("#ro").onchange = async (e) => {
+    const box = e.target;
+    if (box.checked) { await api("/safety", { method: "POST", body: { read_only: true } }); toast("Modo solo lectura activado"); return; }
+    box.checked = true;  // sigue activo hasta confirmar con la contraseña
+    modal({ title: "Desactivar el modo solo lectura", body: `<label class="f">Contraseña del titular<input type="password" id="ro-pw" autocomplete="current-password"></label>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="ro-off">Desactivar</button>`,
+      onMount: (m, close) => m.querySelector("#ro-off").onclick = async () => { try { await api("/safety", { method: "POST", body: { read_only: false, password: m.querySelector("#ro-pw").value } }); box.checked = false; close(); toast("Modo solo lectura desactivado"); } catch (err) { toast(err.message, true); } } });
+  };
   view.querySelector("#pw").onclick = (e) => busy(e.currentTarget, async () => { await api("/auth/password", { method: "POST", body: { old: view.querySelector("#pw0").value, new: view.querySelector("#pw1").value } });
     toast("Contraseña cambiada. Vuelve a iniciar sesión."); location.hash = "#/login"; location.reload(); });
   view.querySelector("#l-save").onclick = (e) => busy(e.currentTarget, async () => { const g = (x) => view.querySelector(x);

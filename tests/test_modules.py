@@ -103,9 +103,9 @@ def test_rim_cli_propone_sin_ejecutar(tmp_path):
                                     capture_output=True, text=True, env=env, timeout=120)
     r = json.loads(run("resumen").stdout)
     assert r["resumen"]["total_eur"] > 0
-    o = json.loads(run("proponer-orden", "DEMO-MUNDO", "buy", "1", "--motivo", "test").stdout)
+    o = json.loads(run("proponer-orden", "DEMO-BETA", "buy", "1", "--motivo", "test").stdout)
     assert o["ok"] and o["estado"] == "pendiente"
-    o2 = json.loads(run("proponer-orden", "DEMO-MUNDO", "buy", "1").stdout)
+    o2 = json.loads(run("proponer-orden", "DEMO-BETA", "buy", "1").stdout)
     assert not o2["ok"]  # duplicada bloqueada
 
 

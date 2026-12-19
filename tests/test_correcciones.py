@@ -47,7 +47,7 @@ def test_valid_date():
 
 def test_ejecucion_de_orden_valida_fecha_y_cambio(demo_client):
     c = demo_client
-    o = c.post("/api/orders", json={"ticker": "DEMO-MUNDO", "side": "buy", "quantity": 1, "rationale": "t"}).json()
+    o = c.post("/api/orders", json={"ticker": "DEMO-BETA", "side": "buy", "quantity": 1, "rationale": "t"}).json()
     c.post(f"/api/orders/{o['id']}/approve", json={"password": "ClaveDePrueba2026", "phrase": f"APROBAR {o['id']}"})
     fill = {"fill_price": o["limit_price"], "fill_quantity": 1}
     assert c.post(f"/api/orders/{o['id']}/fill", json={**fill, "date": _d(2)}).status_code == 400
