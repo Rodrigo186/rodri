@@ -108,6 +108,18 @@ def _satellite_plan(ticker: str, horizon: str, ctx: dict, tech: dict, px: tuple)
         ("efectivo disponible", cash - pending - lim["min_cash_eur"], "efectivo menos compras pendientes y efectivo mínimo"),
         ("límite por orden", lim["max_order_eur"], "importe máximo por operación fijado en Riesgos"),
     ]
+    sector = inst.get("sector") or "Sin clasificar"
+    sector_note = None
+    if (inst.get("type") or "stock") == "stock" and sector == "Sin clasificar":
+        sector_note = "No tiene sector asignado: no se ha podido aplicar el límite por sector."
+    elif (inst.get("type") or "stock") == "stock" and sector != "Diversificado":
+        # igual que el control de órdenes: sector (incluida esta posición) sobre el patrimonio tras comisiones
+        in_sector = sum(p["market_value_eur"] or 0 for p in ctx["state"]["positions"] if p.get("sector") == sector)
+        room = lim["max_sector_pct"] * total - in_sector
+        room = lim["max_sector_pct"] * (total - orders.estimate_fees(max(room, 0.0), finance.norm_ccy(ccy, 1.0)[0])) - in_sector
+        caps.append(("tope por sector", room,
+                     f"el sector {sector} no puede pasar del {pct(lim['max_sector_pct'], 0)} del patrimonio "
+                     f"(ahora {pct(in_sector / total if total else 0, 1)})"))
     name, amount, why = min(caps, key=lambda c: c[1])
     amount = max(amount, 0.0)
     shares = math.floor(amount / price_eur + 1e-9) if price_eur > 0 else 0
@@ -115,7 +127,7 @@ def _satellite_plan(ticker: str, horizon: str, ctx: dict, tech: dict, px: tuple)
     fees = orders.estimate_fees(invest, finance.norm_ccy(ccy, 1.0)[0]) if shares else 0.0
     target = price + h["target_r"] * (price - sl["stop"])
     hz = (tech.get("horizons") or {}).get(horizon) or {}
-    notes = []
+    notes = [sector_note] if sector_note else []
     if shares == 0:
         notes.append("Con los límites actuales no cabe ni una acción: " + why + ".")
     if hz.get("p90") is not None and (target / price - 1) > hz["p90"]:

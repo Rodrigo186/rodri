@@ -281,3 +281,29 @@ def test_api_plan_nucleo_satelite_y_limites(demo_client):
     assert c.put("/api/risk/limits", json={**lim, "max_satellite_pct": True}).status_code == 400
     # nada de esto crea órdenes
     assert c.get("/api/orders").json()["orders"] == antes
+
+
+def test_plan_respeta_el_limite_por_sector(cartera):
+    from rim import orders
+    db = cartera
+    _alta(db, "OTRA", _onda(base=40.0), tipo="stock", sector="Tecnología")   # mismo sector que IDEA (10 % del patrimonio)
+    db.set_setting("risk_limits", {"max_sector_pct": 0.12})
+    for hz, p in sizing.position_plan("OTRA")["plans"].items():
+        caps = {c["name"]: c for c in p["caps"]}
+        assert "tope por sector" in caps and "Tecnología" in caps["tope por sector"]["why"]
+        assert caps["tope por sector"]["amount_eur"] < 2000 and p["binding"] == "tope por sector", hz
+        assert p["shares"] > 0 and 10000 + p["amount_eur"] <= 0.12 * 100000
+        # la orden con esa cantidad pasa el control de sector
+        pv = orders.preview("OTRA", "buy", p["shares"])
+        assert not [e for e in pv["errors"] if "sector" in e], pv["errors"]
+        # y con una acción más ya no
+        if p["binding"] == "tope por sector":
+            assert any("sector" in e for e in orders.preview("OTRA", "buy", p["shares"] + 1)["errors"])
+    # sector ya lleno: no cabe nada
+    db.set_setting("risk_limits", {"max_sector_pct": 0.08})
+    lleno = sizing.position_plan("OTRA")["plans"]["corto"]
+    assert lleno["shares"] == 0 and lleno["binding"] == "tope por sector"
+    # los ETF y las acciones de otro sector no tienen este tope; las acciones sin sector avisan
+    assert "tope por sector" not in {c["name"] for c in sizing.position_plan("MUNDO")["plans"]["largo"]["caps"]}
+    _alta(db, "SINSECTOR", _onda(base=30.0), tipo="stock")
+    assert any("sector asignado" in n for n in sizing.position_plan("SINSECTOR")["plans"]["corto"]["notes"])
