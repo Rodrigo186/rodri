@@ -154,7 +154,8 @@ function valHtml(f) {
   const stale = v.stale_fundamentals ? `<div class="notice warn small" style="margin-bottom:8px">Los últimos estados financieros disponibles en SEC EDGAR son del ejercicio cerrado el ${esc(v.fiscal_period_end)}: los ratios pueden estar desfasados respecto al precio actual.</div>` : "";
   return `${stale}<div class="xs muted" style="margin-bottom:6px">Estados financieros: ejercicio cerrado el ${esc(v.fiscal_period_end || "n/d")} · precio de ${dt(v.as_of, true)}</div><dl class="kv"><dt>Capitalización</dt><dd>${big(v.market_cap_eur, "€")}</dd><dt>PER (beneficio último ejercicio)</dt><dd>${num(v.pe, 1)}</dd>
     <dt>Rentabilidad por flujo de caja libre</dt><dd>${pct(v.fcf_yield)}</dd><dt>Precio / ventas</dt><dd>${num(v.ps, 2)}</dd><dt>Rentabilidad por dividendo</dt><dd>${pct(v.dividend_yield)}</dd>
-    ${v.adr_ratio !== 1 ? `<dt>Ratio ADR</dt><dd>1 ADR = ${num(v.adr_ratio, 0)} acciones</dd>` : ""}</dl>
+    ${v.adr_ratio !== 1 ? `<dt>Ratio ADR</dt><dd>1 ADR = ${num(v.adr_ratio, 0)} acciones</dd>` : ""}
+    ${v.split_factor && v.split_factor !== 1 ? `<dt>Ajuste por split</dt><dd title="El número de acciones del último informe anual es anterior al split; se ha multiplicado por este factor">× ${num(v.split_factor, 2)}</dd>` : ""}</dl>
     <div class="sep"></div>
     ${s && s.available ? `<div class="table-wrap"><table class="t"><thead><tr><th>Escenario</th><th class="num">Crec. anual ${esc(s.base_metric)}</th><th class="num">Múltiplo salida</th><th class="num">Rentabilidad anual implícita</th></tr></thead><tbody>
       ${["favorable", "central", "desfavorable"].map((k) => `<tr><td>${k[0].toUpperCase() + k.slice(1)}</td><td class="num">${pct(s.scenarios[k].growth, 1)}</td><td class="num">${num(s.scenarios[k].multiple, 0)}×</td>

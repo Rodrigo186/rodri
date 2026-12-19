@@ -37,6 +37,7 @@ def fundamentals(ticker: str) -> dict:
     m = {k: series(ticker, k) for k in ("revenue", "gross_profit", "operating_income", "net_income", "eps_diluted",
                                         "ocf", "capex", "total_assets", "total_liabilities", "equity", "cash",
                                         "long_term_debt", "shares_diluted", "dividends_per_share", "rnd")}
+    adjust_for_splits(ticker, m)
     if not m["revenue"] and not m["net_income"]:
         return {"available": False, "ticker": ticker,
                 "reason": "Sin datos fundamentales en la base local. Sincroniza desde SEC EDGAR (solo emisores registrados en la SEC)."}
@@ -75,6 +76,36 @@ def fundamentals(ticker: str) -> dict:
             "sources": sources, "last_filed": filed, "source_label": "SEC EDGAR (XBRL companyfacts)"}
 
 
+def split_factor_since(ticker: str, since: str | None, splits: list[dict] | None = None) -> float:
+    """Factor acumulado de los splits posteriores a una fecha (10 en un 10 por 1; 0,1 en un contrasplit 1 por 10).
+
+    El número de acciones de un informe anual es anterior a los splits que ocurren después de presentarlo,
+    mientras que la cotización de hoy ya es posterior: sin este ajuste la capitalización saldría mal por ese factor.
+    """
+    if not since:
+        return 1.0
+    if splits is None:
+        splits = db.q("SELECT date, ratio FROM splits WHERE ticker=?", (ticker,))
+    f, today = 1.0, date.today().isoformat()
+    for r in splits:
+        if since[:10] < r["date"] <= today and r["ratio"] and r["ratio"] > 0:
+            f *= r["ratio"]
+    return f
+
+
+def adjust_for_splits(ticker: str, m: dict) -> None:
+    """Pone en acciones de hoy las cifras por acción (BPA, dividendo) y el número de acciones de informes antiguos."""
+    splits = db.q("SELECT date, ratio FROM splits WHERE ticker=?", (ticker,))
+    if not splits:
+        return
+    for k, per_share in (("eps_diluted", True), ("dividends_per_share", True), ("shares_diluted", False)):
+        for r in m.get(k) or []:
+            f = split_factor_since(ticker, r.get("filed") or r["period_end"], splits)
+            if f != 1.0:
+                r["value"] = r["value"] / f if per_share else r["value"] * f
+                r["split_factor"] = f
+
+
 def valuation(ticker: str, table: list[dict], m: dict, unit: str) -> dict:
     q = db.q1("SELECT price, currency, ts FROM quotes WHERE ticker=?", (ticker,))
     shares = _last(m["shares_diluted"])
@@ -89,8 +120,12 @@ def valuation(ticker: str, table: list[dict], m: dict, unit: str) -> dict:
     # precio por acción ordinaria en la divisa de los estados financieros
     price_eur = price / rates[pccy] / ratio
     price_fin = price_eur * rates[unit]
+    # Splits posteriores a la presentación del informe del que sale el número de acciones
+    # (fundamentals() ya ha ajustado «shares» y las cifras por acción con adjust_for_splits)
+    split = shares.get("split_factor", 1.0)
     mcap = price_fin * shares["value"]
     out = {"available": True, "price": price, "price_currency": pccy, "fin_currency": unit, "adr_ratio": ratio,
+           "split_factor": split, "shares_used": shares["value"],
            "market_cap_fin": mcap, "market_cap_eur": mcap / rates.get(unit, 1.0), "as_of": q["ts"],
            "fiscal_period_end": last["period_end"],
            "stale_fundamentals": (date.today() - date.fromisoformat(last["period_end"])).days > 456}

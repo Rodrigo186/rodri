@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, committee, config, db,
                diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy, technical)
@@ -326,6 +326,11 @@ class TxIn(BaseModel):
     fees_eur: float = Field(0, ge=0)
     note: str | None = Field(None, max_length=300)
 
+    @field_validator("date")
+    @classmethod
+    def _fecha(cls, v: str) -> str:
+        return finance.valid_date(v)
+
 
 @app.get("/api/transactions")
 def get_transactions(s=S):
@@ -372,6 +377,11 @@ class CashIn(BaseModel):
     amount_eur: float
     ticker: str | None = None
     note: str | None = Field(None, max_length=300)
+
+    @field_validator("date")
+    @classmethod
+    def _fecha(cls, v: str) -> str:
+        return finance.valid_date(v)
 
 
 @app.post("/api/cash")
@@ -547,11 +557,10 @@ def set_budget(body: dict = Body(...), s=S):
         raise HTTPException(400, "Importe no válido")
     if not 0 < amount <= 100_000_000:
         raise HTTPException(400, "El importe debe ser mayor que 0")
-    d = str(body.get("date") or date.today().isoformat())[:10]
     try:
-        date.fromisoformat(d)
-    except ValueError:
-        raise HTTPException(400, "Fecha no válida")
+        d = finance.valid_date(str(body.get("date") or date.today().isoformat())[:10])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     note = (str(body.get("note") or "").strip() or "Presupuesto de inversión")[:300]
     cid = db.run("INSERT INTO cash_movements(date,type,amount_eur,source,note) VALUES(?,'deposit',?,'presupuesto',?)", (d, amount, note))
     prof = db.get_setting("profile", {}) or {}
@@ -626,7 +635,7 @@ def put_limits(body: dict = Body(...), s=S):
 def get_tax(year: int | None = None, s=S):
     y = year or date.today().year
     st = state.current()
-    divs = sum(m["amount_eur"] for m in db.q("SELECT amount_eur FROM cash_movements WHERE type='dividend' AND substr(date,1,4)=?", (str(y),)))
+    divs = sum(m["amount_eur"] for m in db.q("SELECT amount_eur FROM cash_movements WHERE type IN ('dividend','interest') AND substr(date,1,4)=?", (str(y),)))
     return risk.tax_report(st["realized"], divs, y, db.q("SELECT * FROM transactions"))
 
 
@@ -689,7 +698,14 @@ def order_fill(oid: int, body: dict = Body(...), s=S):
         price = float(body["fill_price"]); qty = float(body["fill_quantity"]); fees = float(body.get("fees_eur") or 0)
     except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "Precio, cantidad y comisiones deben ser numéricos.")
-    return orders.register_fill(oid, price, qty, fees, body.get("date"), body.get("fx_to_eur"), body.get("broker_ref", ""), s["username"])
+    try:
+        d = finance.valid_date(body["date"]) if body.get("date") else None
+        fxr = float(body["fx_to_eur"]) if body.get("fx_to_eur") not in (None, "") else None
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, f"Fecha o tipo de cambio no válidos: {e}")
+    if fees < 0 or (fxr is not None and not 0 < fxr < 1e6):
+        raise HTTPException(400, "Las comisiones no pueden ser negativas y el tipo de cambio debe ser positivo.")
+    return orders.register_fill(oid, price, qty, fees, d, fxr, str(body.get("broker_ref") or ""), s["username"])
 
 # ------------------------------------------------------------------ asistente / informes
 

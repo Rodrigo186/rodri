@@ -103,13 +103,15 @@ def _entity_patterns() -> dict[str, re.Pattern]:
     rows = db.q("""SELECT i.ticker, i.name FROM instruments i WHERE i.ticker IN
                    (SELECT DISTINCT ticker FROM transactions UNION SELECT ticker FROM watchlist)""")
     for r in rows:
-        terms = [re.escape(r["ticker"].split(".")[0])]
+        # El ticker se busca en MAYÚSCULAS exactas («SAN» no es «San Francisco»); el nombre, sin distinguir mayúsculas.
+        terms = [re.escape(r["ticker"].split(".")[0].upper())]
         if r["name"]:
             short = re.sub(r"\b(inc|corp(oration)?|co|ltd|plc|n\.?v\.?|s\.?a\.?|holdings?|class [a-c]|ucits|etf|the)\b\.?", "",
                            r["name"], flags=re.I).strip(" ,.-")
-            if len(short) >= 3:
-                terms.append(re.escape(short.split(",")[0].strip()))
-        pats[r["ticker"]] = re.compile(r"(?<![A-Za-z])(" + "|".join(terms) + r")(?![A-Za-z])", re.I)
+            short = short.split(",")[0].strip()
+            if len(short) >= 3 and short.upper() != terms[0]:
+                terms.append("(?i:" + re.escape(short) + ")")
+        pats[r["ticker"]] = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(terms) + r")(?![A-Za-z0-9])")
     return pats
 
 

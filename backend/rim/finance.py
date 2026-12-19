@@ -9,6 +9,7 @@ Convenciones:
 from __future__ import annotations
 
 import bisect
+import re
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -20,10 +21,20 @@ FLOW_OUT = {"withdrawal"}
 
 
 def norm_ccy(ccy: str | None, amount: float) -> tuple[str, float]:
-    c = (ccy or "EUR")
-    if c == "GBp" or c == "GBX":
+    c = (ccy or "EUR").strip()
+    # Cotizaciones en fracciones de la divisa: peniques (GBp/GBX), céntimos sudafricanos (ZAc) y agorot (ILA)
+    if c == "GBp" or c.upper() == "GBX":
         return "GBP", amount / 100.0
+    if c == "ZAc" or c.upper() == "ZAC":
+        return "ZAR", amount / 100.0
+    if c.upper() == "ILA":
+        return "ILS", amount / 100.0
     return c.upper(), amount
+
+
+def minor_unit_divisor(ccy: str | None) -> float:
+    """100 si la divisa cotiza en peniques o céntimos; 1 en el resto."""
+    return 1.0 / norm_ccy(ccy, 1.0)[1]
 
 
 @dataclass
@@ -186,7 +197,8 @@ def summary(book: Book, pos: list[dict]) -> dict:
         "withdrawals_eur": book.withdrawals_eur, "unrealized_pnl_eur": unreal, "realized_pnl_eur": realized,
         "dividends_eur": book.dividends_eur, "interest_eur": book.interest_eur, "fees_eur": book.fees_eur,
         "taxes_eur": book.taxes_eur, "total_pnl_eur": total_pnl,
-        "total_return_pct": (total_pnl / book.contributed_eur) if book.contributed_eur > 0 else None,
+        # Sobre las aportaciones BRUTAS: con las netas, una retirada dispararía el porcentaje (o lo dejaría sin dato)
+        "total_return_pct": (total_pnl / book.deposits_eur) if book.deposits_eur > 0 else None,
         "positions": len(pos), "missing_prices": missing, "warnings": book.warnings,
         "complete": not missing,
     }
@@ -217,6 +229,22 @@ class Series:
         return self.vals[i] if i >= 0 else None
 
 
+def valid_date(s, allow_future: bool = False) -> str:
+    """Devuelve la fecha AAAA-MM-DD validada (día real del calendario y, salvo indicación, no futura)."""
+    txt = str(s or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", txt):
+        raise ValueError("La fecha debe tener el formato AAAA-MM-DD.")
+    try:
+        d = date.fromisoformat(txt)
+    except ValueError:
+        raise ValueError(f"La fecha {txt} no existe en el calendario.")
+    if d.year < 1990:
+        raise ValueError("La fecha es demasiado antigua (anterior a 1990).")
+    if not allow_future and d > date.today():
+        raise ValueError("La fecha no puede ser posterior a hoy.")
+    return txt
+
+
 def daterange(start: str, end: str) -> list[str]:
     d0, d1 = date.fromisoformat(start), date.fromisoformat(end)
     return [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
@@ -225,11 +253,19 @@ def daterange(start: str, end: str) -> list[str]:
 def reconstruct_history(transactions: list[dict], cash_movements: list[dict], price_series: dict[str, Series],
                         fx_series: dict[str, Series], ccy_of: dict[str, str], end: str, step_days: int = 1) -> list[dict]:
     """Patrimonio diario reconstruido a partir de operaciones y cierres históricos."""
+    # Los movimientos con fecha posterior a «end» (o con fecha imposible) no entran en el histórico
+    def _ok(d: str) -> bool:
+        try:
+            return date.fromisoformat(d[:10]).isoformat() <= end
+        except ValueError:
+            return False
+    transactions = [t for t in transactions if _ok(t["date"])]
+    cash_movements = [m for m in cash_movements if _ok(m["date"])]
     all_dates = [t["date"][:10] for t in transactions] + [m["date"][:10] for m in cash_movements]
     if not all_dates:
         return []
     days = daterange(min(all_dates), end)[::step_days]
-    if days[-1] != end:
+    if not days or days[-1] != end:
         days.append(end)
     txs = sorted(transactions, key=lambda t: (t["date"], t.get("id") or 0))
     cms = sorted(cash_movements, key=lambda m: (m["date"], m.get("id") or 0))
@@ -273,17 +309,39 @@ def external_flows(cash_movements: list[dict]) -> dict[str, float]:
 
 
 def twr(history: list[dict], flows: dict[str, float], start: str | None = None, end: str | None = None) -> float | None:
-    """Rentabilidad ponderada por tiempo: elimina el efecto de aportaciones y retiradas (flujo al inicio del día)."""
+    """Rentabilidad ponderada por tiempo: elimina el efecto de aportaciones y retiradas.
+
+    Las aportaciones netas se suponen al inicio del día (ya trabajan ese día) y las retiradas netas al final
+    (el dinero retirado estuvo invertido ese día). Los flujos de fechas sin punto en el histórico se asignan al
+    punto siguiente. Sin fecha de inicio, el primer día cuenta desde la aportación inicial.
+    """
     h = [x for x in history if (not start or x["date"] >= start) and (not end or x["date"] <= end)]
     if len(h) < 2:
         return None
+    fdates = sorted(flows)
+
+    def flow(after: str, upto: str) -> float:
+        i = bisect.bisect_right(fdates, after)
+        tot = 0.0
+        while i < len(fdates) and fdates[i] <= upto:
+            tot += flows[fdates[i]]
+            i += 1
+        return tot
+
     g = 1.0
-    prev = h[0]["total_eur"]
+    if history and h[0]["date"] == history[0]["date"]:
+        f0 = flow("", h[0]["date"])
+        if f0 > 1e-9:
+            g = h[0]["total_eur"] / f0   # primer día: comisiones y variación de las compras iniciales
+    prev, prev_d = h[0]["total_eur"], h[0]["date"]
     for x in h[1:]:
-        base = prev + flows.get(x["date"], 0.0)
-        if base > 1e-9:
-            g *= x["total_eur"] / base
-        prev = x["total_eur"]
+        f = flow(prev_d, x["date"])
+        if f >= 0:
+            if prev + f > 1e-9:
+                g *= x["total_eur"] / (prev + f)
+        elif prev > 1e-9:
+            g *= (x["total_eur"] - f) / prev
+        prev, prev_d = x["total_eur"], x["date"]
     return g - 1
 
 
@@ -328,7 +386,8 @@ def period_returns(history: list[dict], flows: dict[str, float], today: str) -> 
         "daily": w(ago(1)) if len(history) > 1 else None,
         "week": w(ago(7)),
         "month": w(ago(30)),
-        "mtd": w(t.replace(day=1).isoformat()) if history[-1]["date"] >= t.replace(day=1).isoformat() else None,
+        # desde el último cierre del mes anterior (como YTD), para no perder la primera sesión del mes
+        "mtd": w((t.replace(day=1) - timedelta(days=1)).isoformat()) if history[-1]["date"] >= t.replace(day=1).isoformat() else None,
         "ytd": w((t.replace(month=1, day=1) - timedelta(days=1)).isoformat()),
         "year": w(ago(365)),
         "since_inception_twr": total,

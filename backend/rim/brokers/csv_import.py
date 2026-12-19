@@ -9,7 +9,8 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-from datetime import datetime
+import re
+from datetime import date, datetime
 
 from .. import db
 from ..data import fx
@@ -33,14 +34,58 @@ TEMPLATE = ("fecha,tipo,ticker,nombre,cantidad,precio,divisa,cambio_eur,comision
             "2026-01-05,compra,VWCE,Vanguard FTSE All-World,5,120.50,EUR,1,1.00,,,\n")
 
 
-def _num(s: str | None) -> float | None:
+_AMBIGUO = re.compile(r"^-?[1-9]\d{0,2}\.\d{3}$")   # «1.000»: ¿mil o uno con tres decimales?
+_MILES_PUNTO = re.compile(r"^-?\d{1,3}(\.\d{3}){2,}$")  # «1.000.000»: solo puede ser separador de miles
+_MILES_COMA = re.compile(r"^-?\d{1,3}(,\d{3}){2,}$")
+
+
+def _clean(s) -> str:
+    return str(s).strip().replace("€", "").replace("\u00a0", "").replace(" ", "")
+
+
+def number_style(values) -> str | None:
+    """Deduce el formato numérico del fichero: «es» (1.234,56), «en» (1,234.56) o None si no hay pistas."""
+    es = en = 0
+    for v in values:
+        if v is None:
+            continue
+        t = _clean(v)
+        if not t or not re.fullmatch(r"-?[\d.,]+", t):
+            continue
+        if "," in t and "." in t:
+            if t.rfind(",") > t.rfind("."):
+                es += 1
+            else:
+                en += 1
+        elif "," in t:
+            if not _MILES_COMA.match(t):
+                es += 1          # coma decimal (formato español; es también la opción por defecto)
+        elif "." in t:
+            if _MILES_PUNTO.match(t):
+                es += 1
+            elif not _AMBIGUO.match(t):
+                en += 1          # punto decimal inequívoco (120.50, 0.125, 1.5)
+    if es and not en:
+        return "es"
+    if en and not es:
+        return "en"
+    return None
+
+
+def _num(s: str | None, style: str | None = None) -> float | None:
+    """Convierte un número de un CSV. Si «1.000» es ambiguo y el fichero no da pistas, lo rechaza en vez de adivinar."""
     if s is None or str(s).strip() == "":
         return None
-    t = str(s).strip().replace("€", "").replace(" ", "")
+    t = _clean(s)
     if "," in t and "." in t:
         t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
     elif "," in t:
-        t = t.replace(",", ".")
+        t = t.replace(",", "") if (style == "en" or _MILES_COMA.match(t)) else t.replace(",", ".")
+    elif "." in t:
+        if _MILES_PUNTO.match(t) or (style == "es" and re.fullmatch(r"-?\d{1,3}(\.\d{3})+", t)):
+            t = t.replace(".", "")
+        elif style is None and _AMBIGUO.match(t):
+            raise ValueError(f"número ambiguo '{s}': escribe {t.replace('.', '')} (miles) o {t.replace('.', ',')} (decimales)")
     return float(t)
 
 
@@ -48,9 +93,14 @@ def _date(s: str) -> str:
     s = s.strip()
     for f in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d", "%d/%m/%y", "%Y-%m-%dT%H:%M:%S"):
         try:
-            return datetime.strptime(s[:19], f).date().isoformat()
+            d = datetime.strptime(s[:19], f).date()
         except ValueError:
-            pass
+            continue
+        if d > date.today():
+            raise ValueError(f"fecha futura: {s}")
+        if d.year < 1990:
+            raise ValueError(f"fecha demasiado antigua: {s}")
+        return d.isoformat()
     raise ValueError(f"Fecha no reconocida: {s}")
 
 
@@ -65,27 +115,37 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
             if k in al:
                 cols[canon] = h
     rows, errors = [], []
-    for i, r in enumerate(rd, start=2):
+    seen: dict[str, int] = {}
+    records = list(rd)
+    numeric = [cols[c] for c in ("quantity", "price", "fx_to_eur", "fees_eur", "amount_eur") if c in cols]
+    style = number_style(r.get(h) for r in records for h in numeric)
+    _n = lambda v: _num(v, style)
+    for i, r in enumerate(records, start=2):
         try:
             g = lambda c: (r.get(cols[c]) if c in cols else None)
             typ = TYPES.get((g("type") or "").strip().lower())
             if not typ:
                 raise ValueError(f"tipo desconocido '{g('type')}'")
             row = {"date": _date(g("date") or ""), "type": typ, "ticker": (g("ticker") or "").strip().upper() or None,
-                   "name": (g("name") or "").strip() or None, "quantity": _num(g("quantity")), "price": _num(g("price")),
-                   "currency": (g("currency") or "EUR").strip() or "EUR", "fx_to_eur": _num(g("fx_to_eur")),
-                   "fees_eur": _num(g("fees_eur")) or 0.0, "amount_eur": _num(g("amount_eur")),
+                   "name": (g("name") or "").strip() or None, "quantity": _n(g("quantity")), "price": _n(g("price")),
+                   "currency": (g("currency") or "EUR").strip() or "EUR", "fx_to_eur": _n(g("fx_to_eur")),
+                   "fees_eur": _n(g("fees_eur")) or 0.0, "amount_eur": _n(g("amount_eur")),
                    "external_id": (g("external_id") or "").strip() or None, "note": (g("note") or "").strip() or None}
             if typ in ("buy", "sell"):
                 if not row["ticker"] or not row["quantity"] or row["price"] is None:
                     raise ValueError("compra/venta requiere ticker, cantidad y precio")
                 if row["quantity"] <= 0:
                     raise ValueError("cantidad debe ser positiva")
+                if row["price"] < 0 or row["fees_eur"] < 0 or (row["fx_to_eur"] is not None and row["fx_to_eur"] <= 0):
+                    raise ValueError("precio, comisiones y cambio_eur no pueden ser negativos (cambio_eur > 0)")
             elif row["amount_eur"] is None:
                 raise ValueError("el movimiento de efectivo requiere importe_eur")
             if not row["external_id"]:
-                row["external_id"] = "csv:" + hashlib.sha256("|".join(str(row[k]) for k in
-                    ("date", "type", "ticker", "quantity", "price", "amount_eur", "fees_eur")).encode()).hexdigest()[:24]
+                key = "|".join(str(row[k]) for k in ("date", "type", "ticker", "quantity", "price", "amount_eur", "fees_eur"))
+                seen[key] = seen.get(key, 0) + 1
+                if seen[key] > 1:   # dos operaciones idénticas el mismo día son dos operaciones, no un duplicado
+                    key += f"|#{seen[key]}"
+                row["external_id"] = "csv:" + hashlib.sha256(key.encode()).hexdigest()[:24]
             rows.append(row)
         except Exception as e:
             errors.append(f"Línea {i}: {e}")

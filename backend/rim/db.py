@@ -88,6 +88,11 @@ SCHEMA = [
     CREATE TABLE IF NOT EXISTS reports(
         id INTEGER PRIMARY KEY, kind TEXT NOT NULL, created_at TEXT NOT NULL, title TEXT, content TEXT NOT NULL);
     """,
+    # v2: desdoblamientos de acciones (splits), para ajustar el número de acciones de los informes anteriores
+    """
+    CREATE TABLE IF NOT EXISTS splits(
+        ticker TEXT NOT NULL, date TEXT NOT NULL, ratio REAL NOT NULL, source TEXT, PRIMARY KEY(ticker, date));
+    """,
 ]
 
 

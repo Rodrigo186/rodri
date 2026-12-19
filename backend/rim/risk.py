@@ -31,23 +31,58 @@ STRESS = {
 
 # Tramos de la base del ahorro IRPF (estatales+autonómicos agregados, vigentes desde 2025).
 SAVINGS_BRACKETS = [(6000, 0.19), (50000, 0.21), (200000, 0.23), (300000, 0.27), (math.inf, 0.30)]
+# Ejercicios anteriores: 2023-2024 (28 % desde 300.000 €) y 2021-2022 (26 % desde 200.000 €).
+SAVINGS_BRACKETS_BY_YEAR = {
+    2024: [(6000, 0.19), (50000, 0.21), (200000, 0.23), (300000, 0.27), (math.inf, 0.28)],
+    2023: [(6000, 0.19), (50000, 0.21), (200000, 0.23), (300000, 0.27), (math.inf, 0.28)],
+    2022: [(6000, 0.19), (50000, 0.21), (200000, 0.23), (math.inf, 0.26)],
+    2021: [(6000, 0.19), (50000, 0.21), (200000, 0.23), (math.inf, 0.26)],
+}
+
+
+def _add_months(d: date, n: int) -> date:
+    """Suma meses de fecha a fecha (31-dic + 2 meses = último día de febrero)."""
+    m = d.month - 1 + n
+    y, m = d.year + m // 12, m % 12 + 1
+    last = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).day
+    return date(y, m, min(d.day, last))
 
 
 def limits() -> dict:
     return {**DEFAULT_LIMITS, **db.get_setting("risk_limits", {})}
 
 
-def spanish_savings_tax(base: float) -> float:
+def spanish_savings_tax(base: float, year: int | None = None) -> float:
     if base <= 0:
         return 0.0
     tax, prev = 0.0, 0.0
-    for top, rate in SAVINGS_BRACKETS:
+    for top, rate in SAVINGS_BRACKETS_BY_YEAR.get(year, SAVINGS_BRACKETS):
         chunk = min(base, top) - prev
         if chunk <= 0:
             break
         tax += chunk * rate
         prev = top
     return tax
+
+
+def savings_base(net_gains: float, capital_income: float) -> dict:
+    """Integración y compensación en la base del ahorro (art. 49 LIRPF).
+
+    Rendimientos del capital mobiliario (dividendos, intereses) y ganancias/pérdidas patrimoniales se integran
+    por separado. El saldo negativo de un bloque solo compensa hasta el 25 % del saldo positivo del otro;
+    el resto queda pendiente para los cuatro ejercicios siguientes.
+    """
+    g, r = float(net_gains or 0), float(capital_income or 0)
+    offset = 0.0
+    if g < 0 < r:
+        offset = min(-g, 0.25 * r)
+        base, pending = r - offset, -g - offset
+    elif r < 0 < g:
+        offset = min(-r, 0.25 * g)
+        base, pending = g - offset, -r - offset
+    else:
+        base, pending = max(g, 0.0) + max(r, 0.0), -(min(g, 0.0) + min(r, 0.0))
+    return {"base_eur": base, "offset_eur": offset, "pending_losses_eur": pending}
 
 
 def tax_report(realized: list[dict], dividends_eur: float, year: int, transactions: list[dict]) -> dict:
@@ -61,22 +96,26 @@ def tax_report(realized: list[dict], dividends_eur: float, year: int, transactio
         if r["gain_eur"] >= 0:
             continue
         d = date.fromisoformat(r["date"])
-        lo, hi = (d - timedelta(days=61)).isoformat(), (d + timedelta(days=61)).isoformat()
-        rebuys = [t for t in transactions if t["ticker"] == r["ticker"] and t["side"] == "buy"
-                  and lo <= t["date"][:10] <= hi and t["date"][:10] != r["date"] and t["date"][:10] not in r["buy_dates"]]
+        lo, hi = _add_months(d, -2).isoformat(), _add_months(d, 2).isoformat()
+        # compras de valores homogéneos en los dos meses anteriores o posteriores (de fecha a fecha),
+        # sin contar los lotes que se han vendido en esta misma operación
+        rebuys = [t for t in transactions if (t["ticker"] or "").upper() == r["ticker"].upper() and t["side"] == "buy"
+                  and lo <= t["date"][:10] <= hi and t["date"][:10] not in r["buy_dates"]]
         if rebuys:
             two_month.append({"ticker": r["ticker"], "date": r["date"], "loss_eur": r["gain_eur"],
                               "rebuy_dates": [t["date"][:10] for t in rebuys]})
     net = gains + losses
-    base = net + dividends_eur
+    sb = savings_base(net, dividends_eur)
     return {
         "year": year, "realized_gains_eur": gains, "realized_losses_eur": losses, "net_eur": net,
-        "dividends_eur": dividends_eur, "estimated_tax_eur": spanish_savings_tax(max(base, 0)),
+        "dividends_eur": dividends_eur, "taxable_base_eur": sb["base_eur"], "loss_offset_eur": sb["offset_eur"],
+        "pending_losses_eur": sb["pending_losses_eur"], "estimated_tax_eur": spanish_savings_tax(sb["base_eur"], year),
         "two_month_rule_warnings": two_month,
         "notes": [
             "Estimación orientativa de la base del ahorro (IRPF). No sustituye a un asesor fiscal ni a los datos fiscales de tu bróker.",
             "Coste calculado por FIFO e incluye comisiones de compra y venta.",
-            "Las pérdidas netas pueden compensarse con rendimientos del capital mobiliario (límite 25 %) y arrastrarse 4 años.",
+            "Las pérdidas netas solo compensan hasta el 25 % de los dividendos e intereses del año; el resto queda pendiente 4 años "
+            "(esta estimación no arrastra pérdidas de años anteriores ni excluye las afectadas por la regla de los dos meses).",
             "Dividendos extranjeros: posible doble imposición internacional deducible (límites según convenio).",
             "Los ETF no tienen régimen de traspaso sin tributar; los fondos de inversión españoles/registrados en la CNMV sí.",
         ],
@@ -123,16 +162,36 @@ def analyze(state: dict) -> dict:
     # Volatilidad, correlación y caída máxima a partir de precios históricos (1 año)
     cut = (date.today() - timedelta(days=400)).isoformat()
     rets = {}
+    fx_missing: set[str] = set()
+    fx_cache: dict[str, finance.Series | None] = {}
     for p in pos:
         rows = db.q("SELECT date, close FROM prices WHERE ticker=? AND date>=? ORDER BY date", (p["ticker"], cut))
-        if len(rows) > 30:
-            rets[p["ticker"]] = {r["date"]: r["close"] for r in rows}
+        if len(rows) <= 30:
+            continue
+        # Precios convertidos a EUR: el riesgo de divisa forma parte del riesgo para un inversor en euros
+        ccy, unit = finance.norm_ccy(p.get("currency") or "EUR", 1.0)
+        if ccy == "EUR":
+            rets[p["ticker"]] = {r["date"]: r["close"] * unit for r in rows}
+            continue
+        if ccy not in fx_cache:
+            fr = db.q("SELECT date, per_eur FROM fx_rates WHERE currency=? AND date>=? ORDER BY date",
+                      (ccy, (date.today() - timedelta(days=415)).isoformat()))
+            fx_cache[ccy] = finance.Series([(r["date"], r["per_eur"]) for r in fr]) if len(fr) > 30 else None
+        fs = fx_cache[ccy]
+        if fs is None:
+            fx_missing.add(ccy)
+            rets[p["ticker"]] = {r["date"]: r["close"] * unit for r in rows}
+        else:
+            ser = {r["date"]: r["close"] * unit / fs.at(r["date"]) for r in rows if fs.at(r["date"])}
+            if len(ser) > 30:
+                rets[p["ticker"]] = ser
     vol = {}
     common = None
     for tk, ser in rets.items():
         common = set(ser) if common is None else common & set(ser)
     corr_matrix = []
     port_vol = None
+    coverage = 0.0
     if rets and common and len(common) > 30:
         dates = sorted(common)
         series = {tk: finance.returns_from_prices([rets[tk][d] for d in dates]) for tk in rets}
@@ -141,7 +200,10 @@ def analyze(state: dict) -> dict:
         tks = list(series)
         for a in tks:
             corr_matrix.append([finance.correlation(series[a], series[b]) for b in tks])
-        weights = {p["ticker"]: (p["market_value_eur"] or 0) / mv for p in pos if mv and p["ticker"] in series}
+        covered_mv = sum((p["market_value_eur"] or 0) for p in pos if p["ticker"] in series)
+        coverage = covered_mv / mv if mv else 0.0
+        # Pesos renormalizados sobre las posiciones con histórico: si no, la volatilidad saldría infravalorada
+        weights = {p["ticker"]: (p["market_value_eur"] or 0) / covered_mv for p in pos if covered_mv and p["ticker"] in series}
         n = len(series[tks[0]])
         port = [sum(weights.get(tk, 0) * series[tk][i] for tk in tks) for i in range(n)]
         port_vol = finance.stdev(port) * math.sqrt(252)
@@ -153,6 +215,12 @@ def analyze(state: dict) -> dict:
     else:
         corr_tickers = []
     var95 = (mv * 1.645 * port_vol / math.sqrt(12)) if port_vol else None  # pérdida mensual (normal, aproximada)
+    if fx_missing and vol:
+        add("baja", "datos", f"Sin histórico de tipos de cambio para {', '.join(sorted(fx_missing))}: la volatilidad de esos "
+                              "activos está en su divisa y no incluye el riesgo de cambio.")
+    if port_vol and coverage < 0.999:
+        add("media", "datos", f"La volatilidad y el VaR se han calculado con el {pct(coverage, 0)} de lo invertido "
+                               "(faltan históricos del resto): son una aproximación parcial.")
 
     stress = []
     for name, shocks in STRESS.items():
@@ -172,7 +240,7 @@ def analyze(state: dict) -> dict:
             ter += inst["ter"] * (p["market_value_eur"] or 0) / mv
     return {
         "findings": findings, "limits": lim, "by_sector": by_sector, "by_country": by_country, "by_currency": by_ccy,
-        "by_type": finance.group_weights(pos, "type"), "volatility": vol, "portfolio_volatility": port_vol,
+        "by_type": finance.group_weights(pos, "type"), "volatility": vol, "portfolio_volatility": port_vol, "volatility_coverage": coverage,
         "var95_month_eur": var95, "correlation": {"tickers": corr_tickers, "matrix": corr_matrix},
         "stress": stress, "fees_paid_ratio": fees_ratio, "weighted_ter": ter,
         "method": ("Volatilidad y correlaciones con rendimientos diarios del último año (precios de cierre). VaR 95 % "

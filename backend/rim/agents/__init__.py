@@ -30,6 +30,23 @@ AGENTS = {
 }
 
 
+def fifo_sale_gain(ticker: str, quantity: float, pos: dict) -> float | None:
+    """Plusvalía estimada de vender «quantity» al precio actual, consumiendo los lotes más antiguos (FIFO, como el IRPF)."""
+    if not pos or not pos.get("market_value_eur") or not pos.get("quantity"):
+        return None
+    lots = state.load_book().lots.get(ticker, [])
+    remaining, cost = float(quantity), 0.0
+    for lot in lots:
+        take = min(lot.qty, remaining)
+        if take <= 0:
+            break
+        cost += lot.cost_eur * take / lot.qty
+        remaining -= take
+    sold = float(quantity) - remaining
+    if sold <= 0:
+        return None
+    return sold * pos["market_value_eur"] / pos["quantity"] - cost
+
 def _save(agent: str, kind: str, content: dict | str, ticker: str | None = None, sources: list | None = None,
           uncertainty: str = "media", data_as_of: str | None = None) -> None:
     db.run("INSERT INTO research(ticker,kind,agent,created_at,content,sources,uncertainty,data_as_of) VALUES(?,?,?,?,?,?,?,?)",
@@ -230,9 +247,10 @@ def riesgos_review_order(order: dict) -> dict:
         issues.append("Noticias recientes con posible impacto negativo: " + " | ".join(n["title"][:120] for n in neg))
     if order["side"] == "sell":
         pos = next((p for p in st["positions"] if p["ticker"] == order["ticker"]), None)
-        if pos and pos["pnl_eur"] and pos["pnl_eur"] > 0:
-            issues.append(f"La venta materializa plusvalías (aprox. {eur(pos['pnl_eur'] * order['quantity'] / pos['quantity'], 0)} antes de comisiones) que tributan en IRPF.")
-        if pos and pos["pnl_eur"] and pos["pnl_eur"] < 0:
+        gain = fifo_sale_gain(order["ticker"], order["quantity"], pos) if pos else None
+        if gain is not None and gain > 0:
+            issues.append(f"La venta materializa plusvalías (aprox. {eur(gain, 0)} antes de comisiones, por FIFO) que tributan en IRPF.")
+        if gain is not None and gain < 0:
             issues.append("Venta con pérdidas: si recompras en 2 meses la pérdida no computa (regla de los dos meses).")
     liq = prof.get("liquidity_reserve_eur")
     if liq and order["side"] == "buy" and order.get("cash_after_eur", 0) < float(liq):

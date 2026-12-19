@@ -46,7 +46,15 @@ def yahoo_chart(symbol: str, rng: str = "1y", interval: str = "1d", events: bool
     divs = []
     for d in ((r.get("events") or {}).get("dividends") or {}).values():
         divs.append((datetime.fromtimestamp(d["date"], tz=timezone.utc).date().isoformat(), float(d["amount"])))
-    return {"meta": meta, "points": pts, "dividends": sorted(divs), "currency": meta.get("currency"),
+    splits = []
+    for sp in ((r.get("events") or {}).get("splits") or {}).values():
+        try:
+            num, den = float(sp["numerator"]), float(sp["denominator"])
+            if num > 0 and den > 0 and num != den:
+                splits.append((datetime.fromtimestamp(sp["date"], tz=timezone.utc).date().isoformat(), num / den))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return {"meta": meta, "points": pts, "dividends": sorted(divs), "splits": sorted(splits), "currency": meta.get("currency"),
             "name": meta.get("longName") or meta.get("shortName"), "exchange": meta.get("fullExchangeName")}
 
 
@@ -129,6 +137,7 @@ def refresh_history(ticker: str, rng: str = "max") -> int:
             old = yahoo_chart(sym, "max", "1mo", events=True)
             points = [p for p in old["points"] if p[0][:10] < first] + points
             ch["dividends"] = sorted(set(ch["dividends"]) | {d for d in old["dividends"] if d[0] < first})
+            ch["splits"] = sorted(set(ch.get("splits") or []) | {x for x in (old.get("splits") or []) if x[0] < first})
         except FetchError:
             pass
     n = 0
@@ -140,6 +149,8 @@ def refresh_history(ticker: str, rng: str = "max") -> int:
         for d, amt in ch["dividends"]:
             c.execute("INSERT OR REPLACE INTO dividends(ticker,date,amount,currency,source) VALUES(?,?,?,?,?)",
                       (ticker, d, amt, ch["currency"], "Yahoo Finance"))
+        for d, ratio in ch.get("splits") or []:
+            c.execute("INSERT OR REPLACE INTO splits(ticker,date,ratio,source) VALUES(?,?,?,?)", (ticker, d, ratio, "Yahoo Finance"))
     return n
 
 

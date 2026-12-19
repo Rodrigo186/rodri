@@ -42,8 +42,9 @@ export default async function (view, _arg, alive) {
   <div class="card" style="margin-top:16px"><div class="card-head"><h2>Fiscalidad española estimada · ${tax.year}</h2><span class="badge amber">Orientativo</span></div>
     <div class="grid g4"><div class="kpi"><div class="label">Ganancias realizadas</div><div class="value pos">${eur(tax.realized_gains_eur)}</div></div>
       <div class="kpi"><div class="label">Pérdidas realizadas</div><div class="value neg">${eur(tax.realized_losses_eur)}</div></div>
-      <div class="kpi"><div class="label">Dividendos</div><div class="value">${eur(tax.dividends_eur)}</div></div>
-      <div class="kpi"><div class="label">IRPF base del ahorro estimado</div><div class="value">${eur(tax.estimated_tax_eur)}</div><div class="hint">Tramos 19-30 %</div></div></div>
+      <div class="kpi"><div class="label">Dividendos e intereses</div><div class="value">${eur(tax.dividends_eur)}</div></div>
+      <div class="kpi"><div class="label">IRPF base del ahorro estimado</div><div class="value">${eur(tax.estimated_tax_eur)}</div><div class="hint">Base ${eur(tax.taxable_base_eur)} · tramos 19-30 %</div></div></div>
+    ${tax.pending_losses_eur > 0.005 ? `<div class="notice small" style="margin-top:12px">Pérdidas compensadas este año con dividendos e intereses: <b>${eur(tax.loss_offset_eur)}</b> (máximo el 25 %). Quedan <b>${eur(tax.pending_losses_eur)}</b> de pérdidas pendientes para los cuatro años siguientes.</div>` : ""}
     ${tax.two_month_rule_warnings.length ? `<div class="notice warn small" style="margin-top:12px"><b>Regla de los dos meses:</b> ${tax.two_month_rule_warnings.map((w) => `${esc(w.ticker)} (${eur(w.loss_eur)} el ${esc(w.date)}, recompras ${esc(w.rebuy_dates.join(", "))})`).join("; ")}</div>` : ""}
     <ul class="xs muted" style="margin-top:12px">${tax.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
   view.querySelector("#run").onclick = (e) => busy(e.currentTarget, async () => { const x = await api("/agents/riesgos/run", { method: "POST" }); toast(`${x.findings.length} incidencias; alertas actualizadas`); window.dispatchEvent(new HashChangeEvent("hashchange")); });

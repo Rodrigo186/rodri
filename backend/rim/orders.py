@@ -80,8 +80,9 @@ def _checks(ticker: str, side: str, qty: float, price: float, ccy: str, exclude_
         if gross + fees > cash - pending_buys + 1e-6:
             errors.append(f"Importe ({eur(gross + fees, 2)}) superior al efectivo disponible "
                           f"({eur(cash - pending_buys, 2)} tras otras compras pendientes). Sin apalancamiento.")
-        if cash_after < lim["min_cash_eur"]:
-            errors.append(f"El efectivo restante ({eur(cash_after, 2)}) quedaría por debajo del mínimo configurado.")
+        if cash_after - pending_buys < lim["min_cash_eur"]:
+            errors.append(f"El efectivo restante ({eur(cash_after - pending_buys, 2)}, contando otras compras pendientes) "
+                          "quedaría por debajo del mínimo configurado.")
     else:
         cash_after = cash + gross - fees
         pending_sells = sum(o["quantity"] for o in db.q(
@@ -92,7 +93,7 @@ def _checks(ticker: str, side: str, qty: float, price: float, ccy: str, exclude_
                           f"ya comprometidas en ventas pendientes: {pending_sells:g}). Sin ventas en corto.")
     if gross > lim["max_order_eur"]:
         errors.append(f"La orden ({eur(gross, 2)}) supera el límite por operación ({eur(lim['max_order_eur'], 0)}).")
-    today = date.today().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()  # created_at se guarda en UTC
     day_total = sum(o["est_total_eur"] for o in db.q(
         "SELECT est_total_eur FROM orders WHERE substr(created_at,1,10)=? AND status NOT IN ('rechazada','cancelada','caducada') AND id IS NOT ?",
         (today, exclude_id)))
@@ -116,7 +117,7 @@ def _checks(ticker: str, side: str, qty: float, price: float, ccy: str, exclude_
     if not q:
         warnings.append("No hay cotización registrada: el precio límite lo has introducido tú.")
     return {"gross_eur": gross, "fees_eur": fees, "cash_after_eur": cash_after, "alloc_after": alloc_after,
-            "errors": errors, "warnings": warnings, "fx_per_eur": per, "currency": nccy, "price": nprice}
+            "errors": errors, "warnings": warnings, "fx_per_eur": per, "currency_norm": nccy, "price_norm": nprice}
 
 
 def preview(ticker: str, side: str, quantity: float, limit_price: float | None = None) -> dict:
@@ -246,7 +247,12 @@ def register_fill(oid: int, fill_price: float, fill_quantity: float, fees_eur: f
         raise OrderError("Solo se registran ejecuciones de órdenes aprobadas.")
     if fill_quantity <= 0 or fill_quantity > o["quantity"] + 1e-9 or fill_price <= 0:
         raise OrderError("Cantidad o precio de ejecución no válidos (no puede superar la cantidad aprobada).")
-    d = fill_date or date.today().isoformat()
+    if fees_eur < 0 or (fx_to_eur is not None and fx_to_eur <= 0):
+        raise OrderError("Las comisiones no pueden ser negativas y el tipo de cambio debe ser positivo.")
+    try:
+        d = finance.valid_date(fill_date) if fill_date else date.today().isoformat()
+    except ValueError as e:
+        raise OrderError(str(e))
     fxr = fx_to_eur
     if fxr is None:
         ccy = finance.norm_ccy(o["currency"], 0)[0]

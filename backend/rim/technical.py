@@ -63,7 +63,10 @@ def rsi(v: list[float], n: int = 14) -> list[float | None]:
         if i > n:
             ag = (ag * (n - 1) + gains[i - 1]) / n
             al = (al * (n - 1) + losses[i - 1]) / n
-        out[i] = 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+        if al == 0:
+            out[i] = 50.0 if ag == 0 else 100.0   # serie plana: neutral, no «sobrecompra»
+        else:
+            out[i] = 100 - 100 / (1 + ag / al)
     return out
 
 
@@ -102,7 +105,8 @@ def analyze(ticker: str) -> dict:
     rets = finance.returns_from_prices(v)
     last = v[-1]
     win = v[-252:]
-    sd20 = finance.stdev(v[-20:]) if len(v) >= 20 else None
+    # Bandas de Bollinger: desviación típica poblacional de 20 sesiones (definición estándar)
+    sd20 = (finance.stdev(v[-20:]) * math.sqrt(19 / 20)) if len(v) >= 20 else None
     ind = {
         "price": last, "date": d[-1],
         "sma20": s20[-1], "sma50": s50[-1], "sma200": s200[-1],
