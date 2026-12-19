@@ -14,3 +14,5 @@ node_modules/
 .venv-analisis/
 data_cache/
 output/
+# Datos del usuario de la skill holdnote (nunca se suben)
+.holdnote/

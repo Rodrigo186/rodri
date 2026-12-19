@@ -1,0 +1,121 @@
+Holdings (full issuer files, as of SPYI 2026-12-01, SPY5 2026-12-01)
+| Pair | Shared names | Shared weight |
+|---|---|---|
+| SPYI - SPY5 | 496 (largest: Apple Inc., NVIDIA Corporation, Microsoft Corporation, Alphabet Inc., Amazon.com Inc., ...) | 56.60 |
+
+Look-through (market weights, as of 2026-12-01)
+| Company | Direct | via SPYI | via SPY5 | Total |
+|---|---|---|---|---|
+| Amazon.com Inc. | 7.79 | 1.34 | 1.00 | 10.13 |
+| Coca-Cola Company | 8.71 | 0.17 | 0.14 | 9.02 |
+| Apple Inc. | - | 2.72 | 1.98 | 4.70 |
+| NVIDIA Corporation | - | 1.93 | 1.47 | 3.40 |
+| Microsoft Corporation | - | 1.77 | 1.37 | 3.14 |
+| Alphabet Inc. | - | 1.67 | 1.23 | 2.90 |
+| Broadcom Inc. | - | 0.82 | 0.63 | 1.45 |
+| Meta Platforms Inc | - | 0.75 | 0.55 | 1.30 |
+| Tesla Inc. | - | 0.64 | 0.46 | 1.10 |
+| Eli Lilly and Company | - | 0.58 | 0.43 | 1.01 |
+| Taiwan Semiconductor Manufacturing Co. Ltd. | - | 0.93 | - | 0.93 |
+| Berkshire Hathaway Inc. | - | 0.40 | 0.41 | 0.81 |
+| JPMorgan Chase & Co. | - | 0.46 | 0.33 | 0.79 |
+| Micron Technology Inc. | - | 0.45 | 0.32 | 0.77 |
+| Advanced Micro Devices Inc. | - | 0.41 | 0.29 | 0.70 |
+| Visa Inc. | - | 0.36 | 0.28 | 0.64 |
+| Exxonmobil Holdings Corporation | - | 0.33 | 0.26 | 0.59 |
+
+Hidden bets (market weights, as of 2026-12-01)
+| Company | Through | Largest part | Total | Added by the others |
+|---|---|---|---|---|
+| Amazon.com Inc. | Direct 7.79 · via SPYI 1.34 · via SPY5 1.00 | Direct 7.79 | 10.13 | 2.34 |
+| Coca-Cola Company | Direct 8.71 · via SPYI 0.17 · via SPY5 0.14 | Direct 8.71 | 9.02 | 0.31 |
+| Apple Inc. | via SPYI 2.72 · via SPY5 1.98 | via SPYI 2.72 | 4.70 | 1.98 |
+| NVIDIA Corporation | via SPYI 1.93 · via SPY5 1.47 | via SPYI 1.93 | 3.40 | 1.47 |
+| Microsoft Corporation | via SPYI 1.77 · via SPY5 1.37 | via SPYI 1.77 | 3.14 | 1.37 |
+| Alphabet Inc. | via SPYI 1.67 · via SPY5 1.23 | via SPYI 1.67 | 2.90 | 1.23 |
+| Broadcom Inc. | via SPYI 0.82 · via SPY5 0.63 | via SPYI 0.82 | 1.45 | 0.63 |
+| Meta Platforms Inc | via SPYI 0.75 · via SPY5 0.55 | via SPYI 0.75 | 1.30 | 0.55 |
+| Tesla Inc. | via SPYI 0.64 · via SPY5 0.46 | via SPYI 0.64 | 1.10 | 0.46 |
+| Eli Lilly and Company | via SPYI 0.58 · via SPY5 0.43 | via SPYI 0.58 | 1.01 | 0.43 |
+
+Countries (market weights, as of 2026-12-01)
+| Country | Direct | via SPYI | via SPY5 | Total |
+|---|---|---|---|---|
+| United States | 16.50 | 37.45 | 24.70 | 78.65 |
+| Japan | - | 3.33 | - | 3.33 |
+| United Kingdom | - | 1.97 | - | 1.97 |
+| Canada | - | 1.86 | - | 1.86 |
+| Taiwan | - | 1.79 | - | 1.79 |
+| China | - | 1.25 | - | 1.25 |
+| South Korea | - | 1.19 | - | 1.19 |
+| France | - | 1.18 | - | 1.18 |
+| Switzerland | - | 1.18 | - | 1.18 |
+| Germany | - | 1.08 | - | 1.08 |
+| India | - | 1.01 | - | 1.01 |
+| Australia | - | 0.87 | - | 0.87 |
+| Netherlands | - | 0.57 | - | 0.57 |
+| Other countries (36) | - | 4.06 | - | 4.06 |
+| Total | 16.50 | 58.79 | 24.70 | 99.99 |
+
+Sectors (market weights, as of 2026-12-01)
+| Sector | Direct | via SPYI | via SPY5 | Total |
+|---|---|---|---|---|
+| Information Technology | - | 16.24 | 8.70 | 24.94 |
+| Consumer Discretionary | 7.79 | 5.44 | 2.43 | 15.66 |
+| Consumer Staples | 8.71 | 3.11 | 1.27 | 13.09 |
+| Financials | - | 9.92 | 3.09 | 13.01 |
+| Industrials | - | 6.68 | 2.09 | 8.77 |
+| Health Care | - | 5.69 | 2.53 | 8.22 |
+| Communication Services | - | 4.19 | 2.29 | 6.48 |
+| Energy | - | 2.48 | 0.88 | 3.36 |
+| Materials | - | 2.37 | 0.43 | 2.80 |
+| Utilities | - | 1.47 | 0.53 | 2.00 |
+| Real Estate | - | 1.24 | 0.46 | 1.70 |
+| Total | 16.50 | 58.83 | 24.70 | 100.03 |
+
+Currencies (market weights, as of 2026-12-01)
+| Currency | Direct | via SPYI | via SPY5 | Total |
+|---|---|---|---|---|
+| USD | 16.50 | 37.73 | 24.70 | 78.93 |
+| EUR | - | 4.01 | - | 4.01 |
+| JPY | - | 3.33 | - | 3.33 |
+| GBP | - | 1.89 | - | 1.89 |
+| CAD | - | 1.86 | - | 1.86 |
+| TWD | - | 1.79 | - | 1.79 |
+| HKD | - | 1.25 | - | 1.25 |
+| KRW | - | 1.19 | - | 1.19 |
+| CHF | - | 1.18 | - | 1.18 |
+| INR | - | 1.01 | - | 1.01 |
+| AUD | - | 0.87 | - | 0.87 |
+| Other currencies (26) | - | 2.70 | - | 2.70 |
+| Total | 16.50 | 58.81 | 24.70 | 100.01 |
+
+METHOD
+Funds list: /home/runner/work/holdnote/holdnote/demo/funds.md, 2 funds
+Holdings file SPYI: SSGA daily holdings file (read by the snapshot job, not kept), ssga, as of 2026-12-01, 5074 rows, 5024 equity
+Holdings file SPY5: SSGA daily holdings file (read by the snapshot job, not kept), ssga, as of 2026-12-01, 511 rows, 505 equity
+Holdings matching: one company per issuer - US/CA ISINs by CUSIP issuer (first six characters, so share classes combine), other ISINs exactly; iShares files have no ISINs, their rows matched by ticker + exchange to Bloomberg tickers in Amundi's file
+Holdings arithmetic: Shared weight = sum over the shared companies of the smaller of the two funds' weights; via cell = fund Weight (market) x company weight in the fund / 100, to 0.01; Total = sum of the printed cells
+Look-through rows: the 17 printed are the directly held companies and the 15 largest others by Total, of 5011 companies; printed rows sum to 43.38 of the 97.00 the cells reach
+Hidden bets: companies with a Look-through Total of 1.00 or more reached through two or more holdings (a direct stock or a fund); Largest part = the largest single cell, which is all a single holding shows; Added by the others = Total - Largest part; 10 companies, 38.15 of the portfolio together
+Countries basis: each issuer's own country field - SSGA (SPYI, SPY5) the country a security trades in; spellings aligned (Korea (South) and Korea -> South Korea, UAE -> United Arab Emirates, ISO codes -> names); non-equity rows (cash, FX, futures) are 'Cash and other'
+Countries direct stocks: the country the fund files give the same company - KO United States (from SPYI), AMZN United States (from SPYI)
+Countries rows: 13 countries with a Total of 0.50 or more printed; Other countries sums the remaining 36 cell by cell; Total row = column sums; printed rows sum to 99.99 of 100.00 - the gap is the funds' own rows not summing to 100 and each cell rounded to 0.01 on its own
+Sectors basis: the sector SSGA (SPYI, SPY5) states per row
+Currencies basis: the currency each line trades in - SSGA's Currency as stated. A trading currency, not where a company earns its revenue
+Sectors sources (% of each fund's equity): SPYI file 100.00; SPY5 file 100.00
+Sectors direct stocks: KO Consumer Staples (from SPYI), AMZN Consumer Discretionary (from SPYI)
+Currencies sources (% of each fund's equity): SPYI file 100.00; SPY5 file 100.00
+Currencies direct stocks: KO USD (from SPYI), AMZN USD (from SPYI)
+Currencies rows: 11 currencies with a Total of 0.50 or more printed; Other currencies sums the remaining 26; Total row = column sums
+
+PROOF
+SPYI: all rows sum 100.0000, equity rows 99.9987, 5005 companies after share classes combine
+SPY5: all rows sum 100.0000, equity rows 100.0000, 502 companies after share classes combine
+Countries SPYI: 49 countries, equity 99.9987 + cash and other 0.0013; largest United States 63.68, Japan 5.66, United Kingdom 3.35
+Countries SPY5: 1 country, equity 100.0000 + cash and other 0.0000; largest United States 100.00
+Sectors SPYI: 11 buckets sum 100.0000; largest Information Technology 27.61, Financials 16.87, Industrials 11.35
+Sectors SPY5: 11 buckets sum 100.0000; largest Information Technology 35.24, Financials 12.51, Health Care 10.24
+Currencies SPYI: 37 buckets sum 100.0000; largest USD 64.16, EUR 6.82, JPY 5.66
+Currencies SPY5: 1 buckets sum 100.0000; largest USD 100.00
+Fund weights consumed: SPYI 58.81, SPY5 24.70

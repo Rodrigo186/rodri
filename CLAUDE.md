@@ -13,11 +13,17 @@ Claude Code es la única IA del sistema (no hay Ollama ni otros modelos).
   catalizadores, noticias, macro, carteras, seguimiento, riesgos, fiscal, disciplina, operaciones, auditor, scenario-analyst
   y strategy-reviewer. Delega cuando el trabajo sea amplio (en paralelo si son independientes); para preguntas sencillas
   usa la CLI tú mismo.
-- Skills (`.claude/skills/`, 27, incluida agent-reach para leer YouTube/webs/GitHub públicos; `/comite-inversion` reúne al equipo y redacta el acta con propuestas): investment-research, investment-checklist, quality-screen, management-deep-dive,
+- Skills (`.claude/skills/`, 46, incluida agent-reach para leer YouTube/webs/GitHub públicos; `/comite-inversion` reúne al equipo y redacta el acta con propuestas): investment-research, investment-checklist, quality-screen, management-deep-dive,
   competitive-analysis, comps-analysis, dcf-model, 3-statement-model, sector-overview, earnings-analysis, earnings-review,
   thesis-tracker, thesis-drift, catalyst-calendar, portfolio-review, portfolio-analysis, scenario-analyzer,
   us-market-bubble-detector, data-quality-checker, idea-generation, earnings-preview,
-  position-sizer, exit-manager, volatility-target-sizer y backtest-expert (tamaño de posición, salidas y validación).
+  position-sizer, exit-manager, volatility-target-sizer y backtest-expert (tamaño de posición, salidas y validación);
+  trading-strategy-auditor, strategy-portfolio-analyzer (auditar estrategias y backtests); rebalancing, diversification,
+  investment-policy, fund-vehicles, etf-compare, etf-portfolio (núcleo de ETF y política); performance-metrics,
+  historical-risk, return-calculations (comprobar métricas); kanchi-dividend-review-monitor, dividend-growth-ranker
+  (dividendos); market-news-analyst, corporate-actions, macro-regime-detector, market-breadth-analyzer, sector-analyst
+  (noticias, splits, régimen macro, amplitud y sectores) y holdnote (fuentes primarias de ETF/acciones y diario de tesis;
+  datos solo en `.holdnote/`, nunca en GitHub). Las que necesitan numpy, requests o yfinance se usan desde `.venv-analisis`.
 - Datos locales (JSON) con `python scripts/rim_cli.py …`:
   | Comando | Para qué |
   |---|---|
@@ -41,17 +47,17 @@ el titular los nombre. Di en una línea cuáles usas. Guía rápida:
 | Petición | Skills | Agentes |
 |---|---|---|
 | «¿Qué hago con mi dinero?», «revisa todo», informe del día | comite-inversion | todo el equipo + auditor |
-| Buscar ideas u oportunidades | idea-generation, quality-screen, investment-checklist | investigacion, tecnico, tendencias, mercado-europeo |
-| Estudiar una empresa | investment-research, competitive-analysis, dcf-model, comps-analysis, management-deep-dive | investigacion, financiero, tecnico |
-| ETF, fondos, cartera núcleo | portfolio-analysis, volatility-target-sizer | etf-fondos, carteras |
+| Buscar ideas u oportunidades | idea-generation, quality-screen, investment-checklist, sector-analyst, market-breadth-analyzer | investigacion, tecnico, tendencias, mercado-europeo |
+| Estudiar una empresa | investment-research, competitive-analysis, dcf-model, comps-analysis, management-deep-dive, holdnote | investigacion, financiero, tecnico |
+| ETF, fondos, cartera núcleo | portfolio-analysis, volatility-target-sizer, etf-compare, etf-portfolio, fund-vehicles, rebalancing, diversification, investment-policy, holdnote | etf-fondos, carteras |
 | ¿Cuánto compro? / ¿cuándo vendo? | position-sizer, exit-manager | tecnico, seguimiento, disciplina, fiscal |
 | Resultados y eventos | earnings-preview, earnings-review, earnings-analysis, catalyst-calendar | catalizadores |
-| Revisar la cartera | portfolio-review, thesis-tracker, thesis-drift | seguimiento, riesgos, fiscal |
-| Noticias, macro, burbujas, escenarios | scenario-analyzer, us-market-bubble-detector, sector-overview | noticias, macro, scenario-analyst, strategy-reviewer |
-| Dividendos y rentas | — | dividendos, fiscal |
-| Simulaciones y backtests | backtest-expert | carteras |
+| Revisar la cartera | portfolio-review, thesis-tracker, thesis-drift, diversification, historical-risk, performance-metrics, corporate-actions | seguimiento, riesgos, fiscal |
+| Noticias, macro, burbujas, escenarios | scenario-analyzer, us-market-bubble-detector, sector-overview, market-news-analyst, macro-regime-detector, market-breadth-analyzer | noticias, macro, scenario-analyst, strategy-reviewer |
+| Dividendos y rentas | kanchi-dividend-review-monitor, dividend-growth-ranker | dividendos, fiscal |
+| Simulaciones y backtests | backtest-expert, trading-strategy-auditor, strategy-portfolio-analyzer | carteras |
 | Vídeos de YouTube, webs o GitHub que no alcanzas | agent-reach | — |
-| Comprobar cifras de un informe | data-quality-checker | auditor |
+| Comprobar cifras de un informe | data-quality-checker, return-calculations, performance-metrics | auditor |
 
 ## Cómo presentar una oportunidad
 1. Tesis en una frase y horizonte. 2. Datos verificables con fecha y fuente. 3. Análisis fundamental y técnico.

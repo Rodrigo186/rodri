@@ -1,0 +1,12 @@
+as_of 2026-12-01 · run 2026-12-03 07:14 UTC
+LSE did not answer (https://api.londonstockexchange.com/api/gw/lse/instruments/alldata/IMID not reached ([Errno -2] Name or service not known)); London closes from Yahoo Finance alone
+Yahoo IMID.L: USD 12.6900 on 2026-12-01
+Yahoo SPY5.L: USD 740.1100 on 2026-12-01
+SPYI: USD 12.6900 (Yahoo Finance chart, IMID.L close); one source
+SPY5: USD 740.1100 (Yahoo Finance chart, SPY5.L close); one source
+KO: USD 93.98 (Nasdaq historical quotes, KO close); Yahoo 93.9800, +0.000%
+AMZN: USD 262.48 (Nasdaq historical quotes, AMZN close); Yahoo 262.4800, +0.000%
+SPYI: 5074 rows, 5024 equity, as of 2026-12-01
+SPY5: 511 rows, 505 equity, as of 2026-12-01
+KO: EDGAR COCA COLA CO, 40 filings; earnings None (2 dated earnings events, none on or after 2026-12-01)
+AMZN: EDGAR AMAZON COM INC, 40 filings; earnings None (0 dated earnings events, none on or after 2026-12-01)

@@ -1,0 +1,50 @@
+{
+  "as_of": "2026-12-01",
+  "prices": {
+    "IE00B3YLTY66": {
+      "price": "12.6900",
+      "currency": "USD",
+      "date": "2026-12-01",
+      "source": "Yahoo Finance chart, IMID.L close",
+      "confirmed_by": null,
+      "unconfirmed": "the London Stock Exchange did not answer the snapshot job"
+    },
+    "IE00B6YX5C33": {
+      "price": "740.1100",
+      "currency": "USD",
+      "date": "2026-12-01",
+      "source": "Yahoo Finance chart, SPY5.L close",
+      "confirmed_by": null,
+      "unconfirmed": "the London Stock Exchange did not answer the snapshot job"
+    },
+    "US1912161007": {
+      "price": "93.98",
+      "currency": "USD",
+      "date": "2026-12-01",
+      "source": "Nasdaq historical quotes, KO close",
+      "confirmed_by": {
+        "source": "Yahoo Finance chart, KO",
+        "price": "93.9800",
+        "diff_pct": "0.000"
+      }
+    },
+    "US0231351067": {
+      "price": "262.48",
+      "currency": "USD",
+      "date": "2026-12-01",
+      "source": "Nasdaq historical quotes, AMZN close",
+      "confirmed_by": {
+        "source": "Yahoo Finance chart, AMZN",
+        "price": "262.4800",
+        "diff_pct": "0.000"
+      }
+    }
+  },
+  "fx": {
+    "USD": {
+      "per_eur": "1.0907",
+      "date": "2026-12-01",
+      "source": "ECB euro foreign exchange reference rates"
+    }
+  }
+}

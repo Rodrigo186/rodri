@@ -1,0 +1,22 @@
+{
+  "funds": {
+    "SPYI": {
+      "isin": "IE00B3YLTY66",
+      "as_of": "2026-12-01",
+      "rows": 5074,
+      "equity_rows": 5024,
+      "url": "https://www.ssga.com/ie/en_gb/intermediary/library-content/products/fund-data/etfs/emea/holdings-daily-emea-en-spyi-gy.xlsx"
+    },
+    "SPY5": {
+      "isin": "IE00B6YX5C33",
+      "as_of": "2026-12-01",
+      "rows": 511,
+      "equity_rows": 505,
+      "url": "https://www.ssga.com/ie/en_gb/intermediary/library-content/products/fund-data/etfs/emea/holdings-daily-emea-en-spy5-gy.xlsx"
+    }
+  },
+  "inputs": {
+    "demo/holdings.csv": "b26924bf89a6fa17afa0a1ff4b7120e1d00b7c50ab4e275206c3f2a089732fbe",
+    "demo/data/prices.json": "266b7561776bbb88458b7fb2b593a41d0b2110d252226cec00aac696ecf99a34"
+  }
+}
