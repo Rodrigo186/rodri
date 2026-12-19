@@ -254,7 +254,7 @@ def position_plan(ticker: str) -> dict:
         return {**base, "available": False, "reason": "Sin cotización o sin tipo de cambio: sincroniza los datos del activo."}
     if not (ctx["state"]["summary"]["total_eur"] or 0) > 0:
         return {**base, "available": False,
-                "reason": "Registra primero tu presupuesto en «Mi cartera»: el tamaño de la posición se calcula sobre tu patrimonio."}
+                "reason": "Registra primero tu presupuesto en «Mi portafolio»: el tamaño de la posición se calcula sobre tu patrimonio."}
     if ctx["bucket"] == "nucleo":
         plans = {"largo": _core_plan(ticker, ctx, px)}
     else:

@@ -39,6 +39,8 @@ export default async function (view, ticker, alive) {
   </div>
   <div class="card" style="margin-top:16px" id="tech-card"><div class="card-head"><h2>Análisis técnico y riesgo/rentabilidad</h2><div class="right"><span class="badge">Corto · medio · largo plazo</span></div></div>
     <div id="tech-box"><div class="skeleton" style="height:120px"></div></div></div>
+  <div class="card" style="margin-top:16px" id="plan-card"><div class="card-head"><h2>Cuánto comprar, stop y objetivo</h2><div class="right"><span class="sim-tag">PROPUESTA</span></div></div>
+    <div id="plan-box"><div class="skeleton" style="height:120px"></div></div></div>
   ${pr ? `<div class="card" style="margin-top:16px"><div class="card-head"><h2>Negocio, ventajas competitivas y riesgos</h2><div class="right"><span class="badge amber" title="${esc(pr.seed_note)}">Cualitativo · verificar</span></div></div>
     <div class="grid g3"><div><h4>Descripción</h4><p class="small">${esc(pr.description)}</p></div><div><h4>Ventaja competitiva</h4><p class="small">${esc(pr.moat)}</p><h4>Calidad del modelo</h4><p class="small">${esc(pr.quality)}</p></div>
     <div><h4>Riesgos</h4><ul class="small">${pr.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div></div>
@@ -113,6 +115,8 @@ export default async function (view, ticker, alive) {
   loadChart("1y").catch((e) => view.querySelector("#px").innerHTML = emptyState("No se pudo cargar el gráfico", e.message));
   api(`/asset/${encodeURIComponent(i.ticker)}/technical`).then((tc) => { if (alive()) techRender(view.querySelector("#tech-box"), tc, q ? q.currency : ""); })
     .catch((e) => view.querySelector("#tech-box").innerHTML = emptyState("No se pudo calcular", e.message));
+  api(`/asset/${encodeURIComponent(i.ticker)}/plan`).then((pl) => { if (alive()) planRender(view.querySelector("#plan-box"), pl); })
+    .catch((e) => view.querySelector("#plan-box").innerHTML = emptyState("No se pudo calcular la propuesta", e.message));
 
   if (f.available) {
     const rows = f.table.slice(-10);
@@ -172,8 +176,22 @@ function aiHtml(research) {
 
 function techRender(box, tc, ccy) {
   if (!tc.available) { box.innerHTML = emptyState("Sin análisis técnico", tc.reason || ""); return; }
-  const x = tc.indicators, H = tc.horizons;
+  const x = tc.indicators, H = tc.horizons, R = tc.risk || {}, SC = tc.scores || {};
   const ico = { pos: "▲", neg: "▼", neu: "•" };
+  const rk = (label, value, hint, c = "") => `<div class="kpi"><div class="label">${label}</div><div class="value ${c}" style="font-size:20px">${value}</div><div class="hint">${hint}</div></div>`;
+  const riskHtml = R.available ? `<h4 style="margin-top:14px">Rentabilidad ajustada al riesgo · últimos ${num(R.years, 1)} años en euros${R.dividends_included ? ", con dividendos" : ""}</h4>
+    <div class="grid g4" style="margin-top:8px">
+      ${rk("Rentabilidad anual", pct(R.ann_return, 1, true), `volatilidad ${pct(R.volatility, 1)}`, cls(R.ann_return))}
+      ${rk("Sharpe", num(R.sharpe, 2), `exceso sobre el ${pct(R.risk_free, 1)} sin riesgo por unidad de volatilidad`, cls(R.sharpe))}
+      ${rk("Sortino", num(R.sortino, 2), "igual, pero solo cuentan las caídas", cls(R.sortino))}
+      ${rk("Caída máxima", pct(R.max_drawdown, 1), `Calmar ${num(R.calmar, 2)} (rentabilidad anual ÷ caída)`, "neg")}
+      ${rk("Beta", num(R.beta, 2), R.benchmark ? `frente a ${esc(R.benchmark)}` : "sin índice de referencia sincronizado")}
+      ${rk("Correlación con el índice", num(R.corr_benchmark, 2), "1 = se mueve igual; 0 = independiente")}
+      ${rk("Correlación con tu cartera", num(R.corr_portfolio, 2), R.corr_portfolio == null ? "sin cartera o sin histórico común" : "cuanto más baja, más diversifica")}
+      ${rk("Volatilidad a la baja", pct(R.downside_deviation, 1), "desviación de los días peores que el tipo sin riesgo")}</div>
+    ${(R.notes || []).length ? `<div class="notice small" style="margin-top:8px">${R.notes.map(esc).join(" ")}</div>` : ""}
+    <div class="xs muted" style="margin-top:6px">${esc(R.note || "")} Tipo sin riesgo: ${esc(R.risk_free_source || "")}.</div>`
+    : `<div class="notice small" style="margin-top:14px">Métricas ajustadas al riesgo no disponibles: ${esc(R.reason || "histórico insuficiente (se necesitan unos 6 meses de cierres)")}.</div>`;
   box.innerHTML = `<div class="grid g2">
     <div><div class="chart" id="tech-chart" style="height:260px"></div><div class="chart sm" id="rsi-chart" style="height:110px"></div></div>
     <div><dl class="kv">
@@ -186,11 +204,14 @@ function techRender(box, tc, ccy) {
       <dt>Desde máximo / mínimo 52 sem.</dt><dd><span class="${cls(x.from_high_52w)}">${pct(x.from_high_52w, 1, true)}</span> / <span class="${cls(x.from_low_52w)}">${pct(x.from_low_52w, 1, true)}</span></dd>
       <dt>Caída máxima último año</dt><dd class="neg">${pct(x.max_drawdown_1y, 1)}</dd></dl>
       <h4 style="margin-top:12px">Lectura de los indicadores</h4><ul class="small" style="list-style:none;padding:0">${tc.signals.map((s) => `<li><span class="${s.type === "pos" ? "pos" : s.type === "neg" ? "neg" : "muted"}">${ico[s.type]}</span> ${esc(s.text)}</li>`).join("")}</ul></div></div>
+  ${riskHtml}
   <h4 style="margin-top:14px">Riesgo / rentabilidad histórica por horizonte</h4>
-  <div class="table-wrap"><table class="t"><thead><tr><th>Horizonte</th><th class="num">Peor 10 % (P10)</th><th class="num">Mediana</th><th class="num">Mejor 10 % (P90)</th><th class="num">Prob. de pérdida</th><th class="num">Pérdida media en el peor 10 %</th><th class="num">P90 / |P10|</th><th class="num">Muestras</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="t"><thead><tr><th>Horizonte</th><th class="num">Peor 10 % (P10)</th><th class="num">Mediana</th><th class="num">Mejor 10 % (P90)</th><th class="num">Prob. de pérdida</th><th class="num">Pérdida media en el peor 10 %</th><th class="num" title="Mediana ÷ pérdida media del peor 10 %: rentabilidad por unidad de riesgo">Rent./riesgo</th><th class="num" title="Puntuación 0-10 del horizonte; pasa el ratón para ver los criterios">Puntuación</th><th class="num">Muestras</th></tr></thead><tbody>
     ${["corto", "medio", "largo"].map((k) => { const h = H[k]; return h && h.samples ? `<tr><td>${esc(h.label)}</td><td class="num neg">${pct(h.p10, 1, true)}</td><td class="num ${cls(h.p50)}">${pct(h.p50, 1, true)}</td>
-      <td class="num pos">${pct(h.p90, 1, true)}</td><td class="num">${pct(h.prob_loss, 0)}</td><td class="num neg">${pct(h.expected_shortfall_10, 1)}</td><td class="num">${num(h.reward_risk, 2)}</td><td class="num">${h.samples}</td></tr>`
-      : `<tr><td>${esc((h && h.label) || k)}</td><td colspan="7" class="muted">Histórico insuficiente</td></tr>`; }).join("")}</tbody></table></div>
+      <td class="num pos">${pct(h.p90, 1, true)}</td><td class="num">${pct(h.prob_loss, 0)}</td><td class="num neg">${pct(h.expected_shortfall_10, 1)}</td><td class="num ${cls(h.return_per_risk)}">${num(h.return_per_risk, 2)}</td>
+      <td class="num">${SC[k] ? `<span class="badge ${SC[k].score >= 7 ? "green" : SC[k].score >= 4 ? "" : "amber"}" title="${esc(SC[k].criteria.map((c) => "✓ " + c).concat(SC[k].missing.map((c) => "✗ " + c)).join("\n"))}">${num(SC[k].score, 1)}</span>` : "n/d"}</td>
+      <td class="num" title="Ventanas solapadas (muestras) y ventanas que no se solapan">${h.samples}${h.independent_windows != null ? ` <span class="muted">(${h.independent_windows} indep.)</span>` : ""}</td></tr>`
+      : `<tr><td>${esc((h && h.label) || k)}</td><td colspan="8" class="muted">Histórico insuficiente</td></tr>`; }).join("")}</tbody></table></div>
   <div class="xs muted" style="margin-top:6px">${esc(tc.note)} Distribución de rentabilidades pasadas en ventanas solapadas (${tc.sessions} cierres desde ${dt(tc.since)}); no es una previsión.</div>`;
   const S = tc.series;
   chart(box.querySelector("#tech-chart"), { grid: { left: 8, right: 12, top: 26, bottom: 8, containLabel: true }, legend: { top: 0, textStyle: { color: cssVar("--text-2"), fontSize: 11 } },
@@ -202,4 +223,44 @@ function techRender(box, tc, ccy) {
     xAxis: { type: "category", data: S.dates, show: false }, yAxis: { type: "value", min: 0, max: 100, interval: 30, ...axis() },
     series: [{ name: "RSI 14", type: "line", showSymbol: false, data: S.rsi14, lineStyle: { width: 1.2, color: cssVar("--text-2") }, itemStyle: { color: cssVar("--text-2") },
       markLine: { silent: true, symbol: "none", lineStyle: { color: cssVar("--muted"), type: "dashed" }, label: { color: cssVar("--muted"), fontSize: 10 }, data: [{ yAxis: 70 }, { yAxis: 30 }] } }] });
+}
+
+function planRender(box, pl) {
+  const pol = pl.coresat ? pl.coresat.policy : null;
+  const mix = pl.coresat ? `<div class="xs muted" style="margin-top:10px">Tu cartera hoy: núcleo ${pct(pl.coresat.core_pct, 0)} · satélite ${pct(pl.coresat.satellite_pct, 0)} (límite ${pct(pol.max_satellite_pct, 0)}, ${esc(pol.source)}) · efectivo ${pct(pl.coresat.cash_pct, 0)}.
+    <a class="link" href="#/estrategia">Ver núcleo y satélite</a></div>` : "";
+  if (!pl.available) { box.innerHTML = emptyState("Sin propuesta", pl.reason || "") + mix; return; }
+  const keys = Object.keys(pl.plans);
+  let cur = keys.includes("medio") ? "medio" : keys[0];
+  const badge = { mantener: "green", revisar: "amber", "valorar venta": "red" };
+  const draw = () => {
+    const p = pl.plans[cur], ex = pl.exit ? pl.exit[cur] : null, core = p.kind === "nucleo";
+    const k = (label, value, hint, c = "") => `<div class="kpi"><div class="label">${label}</div><div class="value ${c}" style="font-size:20px">${value}</div><div class="hint">${hint}</div></div>`;
+    box.innerHTML = `<div class="row" style="margin-bottom:10px;gap:8px"><span class="badge ${core ? "green" : ""}">${core ? "Núcleo · largo plazo" : "Satélite · idea concreta"}</span>
+        <span class="small muted">Perfil de riesgo: ${esc(pl.tolerance)}${pl.profile_set ? "" : ' (sin perfil guardado: se usa «media»; <a class="link" href="#/estrategia">complétalo</a>)'} · patrimonio ${eur(pl.total_eur, 0)} · efectivo ${eur(pl.cash_eur, 0)}</span>
+        ${keys.length > 1 ? `<div class="tabs sm" id="plan-hz" style="margin-left:auto">${keys.map((h) => `<button data-h="${h}" class="${h === cur ? "on" : ""}">${esc(pl.plans[h].label)}</button>`).join("")}</div>` : ""}</div>
+      <div class="grid g4">
+        ${k("Cuánto comprar", p.shares ? `${qty(p.shares)} ${core ? "part." : "acc."}` : "0", p.shares ? `${eur(p.amount_eur, 0)} · quedaría en el ${pct(p.weight_after, 1)} del patrimonio` : "no cabe con los límites actuales")}
+        ${core ? k("Stop", "Sin stop", "el núcleo no se vende por caídas del mercado") : k("Stop", money(p.stop, p.currency), `−${pct(p.stop_pct, 1)} desde ${money(p.entry, p.currency)}`, "neg")}
+        ${core ? k("Aportación mensual", p.monthly_eur ? eur(p.monthly_eur, 0) : "n/d", p.in_model ? `según la cartera ${esc(p.model.toLowerCase())}` : "no es un vehículo de tu cartera modelo")
+               : k("Objetivo", money(p.target, p.currency), `+${pct(p.target_pct, 1)} · ${num(p.reward_risk, 1)} veces lo arriesgado`, "pos")}
+        ${core ? k("Comisión estimada", eur(p.est_fees_eur), "según el modelo de comisiones de Ajustes")
+               : k("Si salta el stop / si llega al objetivo", p.shares ? `<span class="neg">−${eur(p.loss_if_stop_eur, 0)}</span> / <span class="pos">+${eur(p.gain_if_target_eur, 0)}</span>` : "—", `riesgo máximo por idea: ${pct(p.risk_pct, 1)} del patrimonio (${eur(p.risk_budget_eur, 0)})`)}
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div><h4>Por qué ese importe</h4><div class="table-wrap"><table class="t"><thead><tr><th>Límite</th><th class="num">Permite hasta</th></tr></thead><tbody>
+          ${p.caps.map((c) => `<tr ${c.binding ? 'style="background:var(--accent-soft)"' : ""}><td style="white-space:normal"><b>${esc(c.name)}</b>${c.binding ? ' <span class="badge green">manda</span>' : ""}<div class="xs muted">${esc(c.why)}</div></td><td class="num">${eur(c.amount_eur, 0)}</td></tr>`).join("")}
+          </tbody></table></div><div class="xs muted" style="margin-top:6px">Se aplica el más restrictivo y se redondea hacia abajo a un número entero.</div></div>
+        <div><h4>${core ? "Cuándo se vende" : "Reglas de salida"}</h4><ul class="small" style="margin:6px 0 0;padding-left:18px">${p.exit_rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+          ${p.notes.length ? `<div class="notice warn small" style="margin-top:10px">${p.notes.map(esc).join("<br>")}</div>` : ""}</div>
+      </div>
+      ${ex ? `<div class="sep"></div><div class="row" style="gap:8px"><h4 style="margin:0">Revisión de tu posición</h4><span class="badge ${badge[ex.verdict] || ""}">${esc(ex.verdict)}</span>
+          <span class="small muted">${ex.days_held} días en cartera · ${pct(ex.pnl_pct, 1, true)} desde tu precio medio${ex.trailing_stop != null ? ` · stop dinámico ${money(ex.trailing_stop, p.currency)}` : ""}</span></div>
+        <ul class="small" style="margin:8px 0 0;padding-left:18px">${ex.reasons.map((r) => `<li>${esc(r.text)}</li>`).join("")}</ul>${ex.tax_note ? `<div class="xs muted" style="margin-top:6px">${esc(ex.tax_note)}</div>` : ""}` : ""}
+      <div class="row" style="margin-top:14px;gap:10px">${p.shares ? `<a class="btn" href="#/operaciones?ticker=${encodeURIComponent(pl.ticker)}&cantidad=${p.shares}&motivo=${encodeURIComponent(`Propuesta de tamaño (${p.label}): límite «${p.binding}»` + (core ? "" : `; stop ${num(p.stop, 2)} y objetivo ${num(p.target, 2)} ${p.currency}`))}">Preparar orden con esta cantidad</a>` : ""}
+        <span class="xs muted" style="flex:1;min-width:240px">${esc(pl.disclaimer)}</span></div>${mix}
+      <div class="xs muted" style="margin-top:4px">${esc(pl.method)}</div>`;
+    box.querySelectorAll("#plan-hz button").forEach((b) => b.onclick = () => { cur = b.dataset.h; draw(); });
+  };
+  draw();
 }

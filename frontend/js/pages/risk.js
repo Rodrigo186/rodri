@@ -28,7 +28,7 @@ export default async function (view, _arg, alive) {
       ${Object.keys(r.volatility).length ? `<div class="row small" style="margin-top:8px">Volatilidad anual: ${Object.entries(r.volatility).map(([t, v]) => `<span class="badge">${esc(t)} ${pct(v, 0)}</span>`).join("")}</div>` : ""}</div>
     <div class="card"><div class="card-head"><h2>Control de límites</h2></div>
       <form id="lim" class="form-grid" style="grid-template-columns:1fr 1fr">
-        <label class="f">Máx. por empresa (% patrimonio)<input name="max_position_pct" type="number" step="1" value="${L.max_position_pct * 100}"></label>
+        <label class="f">Máx. por empresa (% patrimonio)<input name="max_position_pct" type="number" step="1" value="${+(L.max_position_pct * 100).toFixed(2)}"></label>
         <label class="f">Máx. por ETF/fondo (%)<input name="max_etf_position_pct" type="number" step="1" value="${L.max_etf_position_pct * 100}"></label>
         <label class="f">Máx. por sector (%)<input name="max_sector_pct" type="number" step="1" value="${L.max_sector_pct * 100}"></label>
         <label class="f">Máx. por país (%)<input name="max_country_pct" type="number" step="1" value="${L.max_country_pct * 100}"></label>
@@ -36,8 +36,10 @@ export default async function (view, _arg, alive) {
         <label class="f">Máx. por orden (€)<input name="max_order_eur" type="number" step="100" value="${L.max_order_eur}"></label>
         <label class="f">Máx. órdenes al día (€)<input name="max_daily_orders_eur" type="number" step="100" value="${L.max_daily_orders_eur}"></label>
         <label class="f">Efectivo mínimo (€)<input name="min_cash_eur" type="number" step="50" value="${L.min_cash_eur}"></label>
+        <label class="f">Máx. parte satélite (% patrimonio)<input name="max_satellite_pct" type="number" min="0" max="100" step="1" value="${+(L.max_satellite_pct * 100).toFixed(2)}"><span class="help">Ideas concretas: acciones y ETF sectoriales. ${r.core_satellite ? "Ahora " + pct(r.core_satellite.satellite_pct, 1) + "; " + esc(r.core_satellite.policy.source) + "." : ""}</span></label>
+        <label class="f">Máx. por idea satélite (%)<input name="max_satellite_position_pct" type="number" min="0" max="100" step="0.5" value="${+(L.max_satellite_position_pct * 100).toFixed(2)}"><span class="help">Peso máximo de cada idea sobre el patrimonio.</span></label>
         <div><button class="btn primary">Guardar límites</button></div></form>
-      <div class="xs muted" style="margin-top:8px">Las órdenes que superen el efectivo, el límite por orden o el diario se bloquean. Solo se permiten acciones, ETF y fondos al contado.</div></div>
+      <div class="xs muted" style="margin-top:8px">Las órdenes que superen el efectivo, el límite por orden o el diario se bloquean. Solo se permiten acciones, ETF y fondos al contado. El reparto entre núcleo y satélite se ve en <a class="link" href="#/estrategia">Estrategia</a>.</div></div>
   </div>
   <div class="card" style="margin-top:16px"><div class="card-head"><h2>Fiscalidad española estimada · ${tax.year}</h2><span class="badge amber">Orientativo</span></div>
     <div class="grid g4"><div class="kpi"><div class="label">Ganancias realizadas</div><div class="value pos">${eur(tax.realized_gains_eur)}</div></div>
@@ -50,7 +52,7 @@ export default async function (view, _arg, alive) {
   view.querySelector("#run").onclick = (e) => busy(e.currentTarget, async () => { const x = await api("/agents/riesgos/run", { method: "POST" }); toast(`${x.findings.length} incidencias; alertas actualizadas`); window.dispatchEvent(new HashChangeEvent("hashchange")); });
   view.querySelector("#lim").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
     const f = e.target, b = {}; for (const el of f.elements) if (el.name) b[el.name] = el.name.endsWith("_pct") ? +el.value / 100 : +el.value;
-    await api("/risk/limits", { method: "PUT", body: b }); toast("Límites guardados"); }); };
+    await api("/risk/limits", { method: "PUT", body: b }); toast("Límites guardados"); window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
   chart(view.querySelector("#stress"), { grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true }, tooltip: { trigger: "axis", valueFormatter: (v) => eur(v, 0) },
     xAxis: { type: "value", ...axis({ axisLabel: { color: cssVar("--chart-axis"), formatter: (v) => (v / 1000).toLocaleString("es-ES") + "k" } }) },
     yAxis: { type: "category", data: r.stress.map((s) => s.scenario.replace(/ \(aprox\.\)/, "")), ...axis({ axisLabel: { color: cssVar("--text-2"), fontSize: 10.5, width: 150, overflow: "truncate" } }) },

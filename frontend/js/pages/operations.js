@@ -43,7 +43,7 @@ export default async function (view, _arg, alive) {
   draw();
   view.querySelector("#new").onclick = () => newOrder({});
   view.querySelector("#rebal").onclick = () => rebalance();
-  if (pre.get("ticker") && !blocked) newOrder({ ticker: pre.get("ticker") });
+  if (pre.get("ticker") && !blocked) newOrder({ ticker: pre.get("ticker"), quantity: pre.get("cantidad"), rationale: pre.get("motivo") });
 }
 
 const reload = () => window.dispatchEvent(new HashChangeEvent("hashchange"));

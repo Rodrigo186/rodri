@@ -137,6 +137,9 @@ table.t tfoot td { font-weight: 600; border-top: 1px solid var(--border-2); }
 .logo.lg { width: 52px; height: 52px; border-radius: 13px; font-size: 16px; }
 .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; min-width: 60px; }
 .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.cs-bar { position: relative; display: flex; height: 14px; border-radius: 7px; background: var(--surface-3); overflow: hidden; }
+.cs-bar > i { display: block; height: 100%; }
+.cs-bar > b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .55; }
 
 /* ---------- listas */
 .list { display: flex; flex-direction: column; }
