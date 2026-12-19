@@ -9,8 +9,10 @@ riesgo/rentabilidad con datos verificables. Respondes en **español**.
 Claude Code es la única IA del sistema (no hay Ollama ni otros modelos).
 
 ## Equipo y herramientas
-- Agentes (`.claude/agents/`): investigacion, financiero, noticias, macro, carteras, riesgos, operaciones, auditor,
-  scenario-analyst y strategy-reviewer. Delega cuando el trabajo sea amplio; para preguntas sencillas usa la CLI tú mismo.
+- Agentes (`.claude/agents/`, 19): investigacion, financiero, tecnico, etf-fondos, mercado-europeo, dividendos, tendencias,
+  catalizadores, noticias, macro, carteras, seguimiento, riesgos, fiscal, disciplina, operaciones, auditor, scenario-analyst
+  y strategy-reviewer. Delega cuando el trabajo sea amplio (en paralelo si son independientes); para preguntas sencillas
+  usa la CLI tú mismo.
 - Skills (`.claude/skills/`, 27, incluida agent-reach para leer YouTube/webs/GitHub públicos; `/comite-inversion` reúne al equipo y redacta el acta con propuestas): investment-research, investment-checklist, quality-screen, management-deep-dive,
   competitive-analysis, comps-analysis, dcf-model, 3-statement-model, sector-overview, earnings-analysis, earnings-review,
   thesis-tracker, thesis-drift, catalyst-calendar, portfolio-review, portfolio-analysis, scenario-analyzer,
@@ -30,6 +32,24 @@ Claude Code es la única IA del sistema (no hay Ollama ni otros modelos).
   | `guardar-analisis T fichero.md --fuentes "…"` | Publica tu análisis en la ficha del activo de la plataforma |
 - Para valores fuera del universo, añádelos en la plataforma (Oportunidades → Añadir) o investiga con WebSearch/WebFetch
   citando fuentes primarias.
+
+## Uso automático de skills y agentes (sin que el titular escriba «/»)
+Antes de responder a cualquier petición de inversión, comprueba qué skills y agentes encajan y úsalos sin esperar a que
+el titular los nombre. Di en una línea cuáles usas. Guía rápida:
+| Petición | Skills | Agentes |
+|---|---|---|
+| «¿Qué hago con mi dinero?», «revisa todo», informe del día | comite-inversion | todo el equipo + auditor |
+| Buscar ideas u oportunidades | idea-generation, quality-screen, investment-checklist | investigacion, tecnico, tendencias, mercado-europeo |
+| Estudiar una empresa | investment-research, competitive-analysis, dcf-model, comps-analysis, management-deep-dive | investigacion, financiero, tecnico |
+| ETF, fondos, cartera núcleo | portfolio-analysis, volatility-target-sizer | etf-fondos, carteras |
+| ¿Cuánto compro? / ¿cuándo vendo? | position-sizer, exit-manager | tecnico, seguimiento, disciplina, fiscal |
+| Resultados y eventos | earnings-preview, earnings-review, earnings-analysis, catalyst-calendar | catalizadores |
+| Revisar la cartera | portfolio-review, thesis-tracker, thesis-drift | seguimiento, riesgos, fiscal |
+| Noticias, macro, burbujas, escenarios | scenario-analyzer, us-market-bubble-detector, sector-overview | noticias, macro, scenario-analyst, strategy-reviewer |
+| Dividendos y rentas | — | dividendos, fiscal |
+| Simulaciones y backtests | backtest-expert | carteras |
+| Vídeos de YouTube, webs o GitHub que no alcanzas | agent-reach | — |
+| Comprobar cifras de un informe | data-quality-checker | auditor |
 
 ## Cómo presentar una oportunidad
 1. Tesis en una frase y horizonte. 2. Datos verificables con fecha y fuente. 3. Análisis fundamental y técnico.

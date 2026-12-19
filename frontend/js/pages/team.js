@@ -3,11 +3,20 @@ import { api, esc, dt, busy, toast, ago, emptyState, md } from "../core.js";
 // Cada departamento: agente automático de la plataforma + especialista de Claude Code (.claude/agents)
 const DEPTS = [
   ["investigacion", "investigacion", "Investigación de oportunidades"],
+  [null, "tecnico", "Análisis técnico (corto plazo)"],
+  [null, "etf-fondos", "ETF y fondos indexados"],
+  [null, "mercado-europeo", "Bolsa española y europea"],
+  [null, "dividendos", "Dividendos y rentas"],
+  [null, "tendencias", "Tendencias y temas"],
+  [null, "catalizadores", "Catalizadores y resultados"],
   ["financiero", "financiero", "Análisis financiero"],
   ["noticias", "noticias", "Noticias"],
   ["macro", "macro", "Macroeconomía y tendencias"],
   ["carteras", "carteras", "Carteras y simulación"],
+  [null, "seguimiento", "Seguimiento de posiciones"],
   ["riesgos", "riesgos", "Riesgos"],
+  [null, "fiscal", "Fiscalidad (IRPF)"],
+  [null, "disciplina", "Disciplina y sesgos"],
   ["operativo", "operaciones", "Operaciones y datos"],
   ["auditor", "auditor", "Auditoría"],
   [null, "scenario-analyst", "Escenarios"],
@@ -22,7 +31,7 @@ export default async function (view, _arg, alive) {
   const J = Object.fromEntries(d.jobs.map((j) => [j.name, j]));
   const cj = J.comite || {};
   const cm = d.committee;
-  view.innerHTML = `<div class="page-head"><div><h1>Equipo y automatización</h1><div class="sub">Tu equipo de inversión: un Director, ocho departamentos con un agente automático cada uno y especialistas de Claude Code. Trabajan mientras la aplicación está abierta en tu ordenador (no 24/7). Proponen; tú decides.</div></div>
+  view.innerHTML = `<div class="page-head"><div><h1>Equipo y automatización</h1><div class="sub">Tu equipo de inversión: un Director, ocho agentes automáticos y ${d.claude_agents.length} especialistas de Claude Code, que se activan solos según lo que pidas. Trabajan mientras la aplicación está abierta en tu ordenador (no 24/7). Proponen; tú decides.</div></div>
     <div class="actions"><label class="row small"><span class="switch"><input type="checkbox" id="auto" ${d.automation ? "checked" : ""}><span></span></span>Automatización activa</label></div></div>
 
   <div class="card committee"><div class="card-head"><h2>Comité de inversión diario</h2>

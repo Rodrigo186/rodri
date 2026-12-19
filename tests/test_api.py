@@ -169,7 +169,7 @@ def test_equipo_y_comite_sin_ia_lo_indica(demo_client, monkeypatch):
     from rim import llm
     monkeypatch.setattr(llm, "claude_path", lambda: None)
     d = demo_client.get("/api/agents").json()
-    assert len(d["claude_agents"]) == 10 and len(d["skills"]) >= 19
+    assert len(d["claude_agents"]) >= 19 and len(d["skills"]) >= 27
     assert any(j["name"] == "comite" for j in d["jobs"])
     r = demo_client.post("/api/agents/comite/run").json()
     assert r["ai"] is False

@@ -1,7 +1,6 @@
 ---
 name: comite-inversion
-description: Reúne al comité de inversión de RIM desde Claude Code: estado del mercado y de la cartera, oportunidades a corto, medio y largo plazo, tamaño de posición, salidas y riesgos, con propuestas para el titular (nunca ejecutadas). Uso: /comite-inversion [foco opcional, p. ej. "invertir 5000 € a medio plazo"]
-disable-model-invocation: true
+description: Úsala cuando el titular pregunte qué hacer con su dinero o su cartera, pida una revisión general o el informe del día. Reúne al comité de inversión de RIM: estado del mercado y de la cartera, oportunidades a corto, medio y largo plazo, tamaño de posición, salidas y riesgos, con propuestas para el titular (nunca ejecutadas). Uso: /comite-inversion [foco opcional, p. ej. "invertir 5000 € a medio plazo"]
 ---
 
 # Comité de inversión (RIM)
