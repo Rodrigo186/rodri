@@ -138,3 +138,25 @@ def test_security_headers(demo_client):
     r = demo_client.get("/api/dashboard")
     assert "default-src 'self'" in r.headers["content-security-policy"]
     assert r.headers["x-frame-options"] == "DENY" and r.headers["cache-control"] == "no-store"
+
+
+def test_presupuesto_registra_aportacion_sin_mover_dinero(demo_client):
+    c = demo_client
+    antes = c.get("/api/dashboard").json()["summary"]["cash_eur"]
+    r = c.post("/api/budget", json={"amount_eur": 2500, "note": "Presupuesto test"})
+    assert r.status_code == 200 and r.json()["budget_eur"] >= 2500
+    assert abs(r.json()["cash_eur"] - antes - 2500) < 0.01
+    assert c.post("/api/budget", json={"amount_eur": -5}).status_code == 400
+    assert c.post("/api/budget", json={"amount_eur": "x"}).status_code == 400
+    assert c.get("/api/dashboard").json()["profile_budget"] >= 2500
+
+
+def test_mercado_sin_conexion_no_inventa_datos(demo_client):
+    r = demo_client.get("/api/market")
+    assert r.status_code == 200
+    d = r.json()
+    assert {g["key"] for g in d["groups"]} == {"indices", "sectores", "macro"}
+    assert d["live"] is False and all(i.get("price") is None for g in d["groups"] for i in g["items"])  # demo = sin red
+    assert d["movers"]["count"] >= 1
+    assert demo_client.get("/api/market/search?q=apple").status_code == 502
+    assert demo_client.post("/api/market/open", json={"symbol": "../etc"}).status_code == 400

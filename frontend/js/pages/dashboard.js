@@ -1,4 +1,4 @@
-import { api, esc, eur, pct, cls, dt, ago, chart, axis, cssVar, donut, logo, emptyState, SIDE, qty } from "../core.js";
+import { api, esc, eur, pct, cls, dt, ago, chart, axis, cssVar, donut, logo, emptyState, SIDE, qty, busy, toast } from "../core.js";
 
 export default async function (view, _arg, alive) {
   const d = await api("/dashboard");
@@ -8,13 +8,21 @@ export default async function (view, _arg, alive) {
     `<div class="card kpi ${hero ? "hero" : ""}"><div class="label">${label}</div><div class="value">${value}</div>${delta ? `<div class="delta">${delta}</div>` : ""}${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   const noData = !s.positions && !s.contributed_eur;
   view.innerHTML = `
-  <div class="page-head"><div><h1>Panel principal</h1>
+  <div class="page-head"><div><h1>Mi portafolio</h1>
     <div class="sub">Última sincronización: <b>${s.last_sync ? dt(s.last_sync, true) : "nunca"}</b> (${esc(ago(s.last_sync))})
     ${s.oldest_quote ? ` · cotización más antigua: ${dt(s.oldest_quote, true)}` : ""}</div></div>
     <div class="actions">${d.kill_switch ? '<span class="badge red">Parada de emergencia activa</span>' : ""}${d.read_only ? '<span class="badge amber">Solo lectura</span>' : ""}</div></div>
   ${!d.profile_set ? `<div class="notice warn" style="margin-bottom:16px">Completa tu <a class="link" href="#/estrategia">perfil de inversor</a> (presupuesto, aportaciones, horizonte, riesgo) para personalizar las carteras modelo y el análisis.</div>` : ""}
   ${noData ? `<div class="notice" style="margin-bottom:16px">Todavía no hay movimientos registrados. Importa tu historial en <a class="link" href="#/movimientos">Movimientos</a> (CSV) o registra tus aportaciones y compras manualmente.</div>` : ""}
   ${s.missing_prices.length ? `<div class="notice warn" style="margin-bottom:16px">Sin cotización actual para ${esc(s.missing_prices.join(", "))}: el patrimonio mostrado es incompleto. Pulsa «Sincronizar».</div>` : ""}
+  <div class="card budget" style="margin-bottom:16px"><div class="card-head"><h2>Presupuesto de inversión</h2>
+      <div class="right"><span class="small muted">Presupuesto registrado: <b>${eur(d.profile_budget || 0, 0)}</b> · efectivo disponible: <b>${eur(s.cash_eur, 0)}</b></span></div></div>
+    <form id="bud" class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <label class="f" style="width:190px">Importe (€)<input name="amount" type="number" min="1" step="0.01" placeholder="p. ej. 10000" required></label>
+      <label class="f" style="width:170px">Fecha<input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+      <label class="f" style="flex:1;min-width:200px">Nota (opcional)<input name="note" maxlength="200" placeholder="Presupuesto inicial, aportación de enero…"></label>
+      <button class="btn primary">Añadir al presupuesto</button></form>
+    <div class="xs muted" style="margin-top:8px">Solo lo anota en la plataforma como aportación (efectivo disponible para analizar y simular compras). <b>No mueve dinero</b>: no hay ningún banco ni bróker conectado y las operaciones con dinero real están desactivadas.</div></div>
   <div class="grid g4">
     ${kpi("Patrimonio total", eur(s.total_eur), `<span class="${cls(s.total_pnl_eur)}">${eur(s.total_pnl_eur)} · ${pct(s.total_return_pct, 2, true)}</span> sobre lo aportado`, "Valor de mercado + efectivo", true)}
     ${kpi("Capital aportado (neto)", eur(s.contributed_eur), "", `Aportaciones ${eur(s.deposits_eur, 0)} − retiradas ${eur(s.withdrawals_eur, 0)}`)}
@@ -55,6 +63,11 @@ export default async function (view, _arg, alive) {
 
   view.querySelectorAll("tr[data-t]").forEach((tr) => tr.onclick = () => location.hash = "#/activo/" + encodeURIComponent(tr.dataset.t));
   view.querySelectorAll("[data-read]").forEach((b) => b.onclick = async () => { await api(`/alerts/${b.dataset.read}/read`, { method: "POST" }); b.closest(".alert-item").remove(); });
+  const bud = view.querySelector("#bud");
+  bud.onsubmit = (e) => { e.preventDefault(); busy(bud.querySelector("button"), async () => {
+    const r = await api("/budget", { method: "POST", body: { amount_eur: +bud.amount.value, date: bud.date.value, note: bud.note.value } });
+    toast(`Presupuesto registrado. Total: ${eur(r.budget_eur, 0)} · efectivo disponible: ${eur(r.cash_eur, 0)}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange")); }).catch(() => {}); };
   if (d.allocation.length) donut(view.querySelector("#alloc"), d.allocation); else view.querySelector("#alloc").innerHTML = emptyState("Sin posiciones", "");
   const h = d.history;
   if (!h.length) { view.querySelector("#hist").innerHTML = emptyState("Sin historial", "Registra movimientos para ver la evolución."); return; }

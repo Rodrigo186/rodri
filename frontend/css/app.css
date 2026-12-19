@@ -201,6 +201,16 @@ table.t tfoot td { font-weight: 600; border-top: 1px solid var(--border-2); }
 .loader { padding: 60px; text-align: center; color: var(--muted); }
 
 /* ---------- responsive */
+/* Mercado */
+.mkt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.mkt-tile { border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mkt-tile .nm { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkt-tile .px { font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.spark { width: 100%; height: 34px; margin-top: 4px; }
+.heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.heat-cell { border-radius: 10px; padding: 10px; border: 1px solid var(--border); color: var(--text); min-height: 74px; }
+.heat-cell .nm { font-size: 12px; font-weight: 600; } .heat-cell .v { font-size: 17px; font-weight: 650; margin-top: 4px; }
+.list-item.click { cursor: pointer; } .list-item.click:hover { background: var(--surface-2); }
 @media (max-width: 1180px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g-main { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }

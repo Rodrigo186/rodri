@@ -19,7 +19,7 @@ from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit
                diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy, technical)
 from .brokers import csv_import, get_broker
 from .brokers import status as broker_status
-from .data import fx, macro, market, news
+from .data import fx, macro, market, news, overview
 
 log = logging.getLogger("rim")
 
@@ -171,7 +171,7 @@ def dashboard(s=S):
             "by_type": finance.group_weights(st["positions"], "type"), "positions": st["positions"][:10],
             "news": top_news, "alerts": alerts.active(12), "pending_orders": pending,
             "read_only": db.get_setting("read_only", False), "kill_switch": db.get_setting("kill_switch", False),
-            "profile_set": bool(db.get_setting("profile")), "demo": config.DEMO}
+            "profile_set": bool(db.get_setting("profile")), "profile_budget": (db.get_setting("profile", {}) or {}).get("budget_eur"), "demo": config.DEMO}
 
 
 @app.get("/api/portfolio")
@@ -490,6 +490,58 @@ def get_macro(s=S):
     return {"latest": macro.latest(), "series": {k: macro.history(k)[-120:] for k in macro.SERIES}}
 
 # ------------------------------------------------------------------ estrategia / simulador / riesgo
+
+
+@app.get("/api/market")
+def market_overview(refresh: bool = False, s=S):
+    return {**overview.overview(force=refresh), "movers": overview.movers()}
+
+
+@app.get("/api/market/search")
+def market_search(q: str = "", s=S):
+    try:
+        return {"results": overview.search(q)}
+    except Exception as e:
+        raise HTTPException(502, f"Búsqueda no disponible: {str(e)[:200]}")
+
+
+@app.post("/api/market/open")
+def market_open(body: dict = Body(...), s=S):
+    """Abre la ficha de cualquier valor buscado: lo da de alta y descarga sus datos (no lo añade a investigación)."""
+    try:
+        t = overview.ensure_instrument(str(body.get("symbol") or ""), body.get("name"), body.get("type"), body.get("sector"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"No se pudieron descargar datos de {body.get('symbol')}: {str(e)[:200]}")
+    state.invalidate()
+    return {"ticker": t}
+
+
+@app.post("/api/budget")
+def set_budget(body: dict = Body(...), s=S):
+    """Registra el presupuesto que el titular destina a invertir. NO mueve dinero: solo lo anota como aportación."""
+    if db.get_setting("kill_switch", False):
+        raise HTTPException(423, "Parada de emergencia activa.")
+    try:
+        amount = round(float(body.get("amount_eur")), 2)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Importe no válido")
+    if not 0 < amount <= 100_000_000:
+        raise HTTPException(400, "El importe debe ser mayor que 0")
+    d = str(body.get("date") or date.today().isoformat())[:10]
+    try:
+        date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(400, "Fecha no válida")
+    note = (str(body.get("note") or "").strip() or "Presupuesto de inversión")[:300]
+    cid = db.run("INSERT INTO cash_movements(date,type,amount_eur,source,note) VALUES(?,'deposit',?,'presupuesto',?)", (d, amount, note))
+    prof = db.get_setting("profile", {}) or {}
+    prof["budget_eur"] = round(float(prof.get("budget_eur") or 0) + amount, 2)
+    db.set_setting("profile", prof)
+    audit.record(s["username"], "presupuesto.registrado", {"id": cid, "amount_eur": amount, "date": d})
+    state.invalidate()
+    return {"id": cid, "budget_eur": prof["budget_eur"], "cash_eur": state.current()["summary"]["cash_eur"]}
 
 
 @app.get("/api/profile")

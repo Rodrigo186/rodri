@@ -13,9 +13,10 @@ import reportsPage from "./pages/reports.js";
 import team from "./pages/team.js";
 import settings from "./pages/settings.js";
 import movements from "./pages/movements.js";
+import market from "./pages/market.js";
 
 const NAV = [
-  ["Resumen", [["/", "home", "Panel principal", dashboard], ["/cartera", "pie", "Cartera", portfolio], ["/movimientos", "list", "Movimientos", movements]]],
+  ["Resumen", [["/", "globe", "Mercado", market], ["/portafolio", "home", "Mi portafolio", dashboard], ["/cartera", "pie", "Posiciones", portfolio], ["/movimientos", "list", "Movimientos", movements]]],
   ["Investigación", [["/noticias", "news", "Noticias", newsPage], ["/oportunidades", "star", "Oportunidades", opportunities], ["/asistente", "chat", "Asistente IA", assistant]]],
   ["Planificación", [["/estrategia", "compass", "Estrategia y perfil", strategy], ["/simulador", "calc", "Simulador", simulator], ["/riesgos", "shield", "Riesgos", riskPage]]],
   ["Gestión", [["/operaciones", "swap", "Operaciones", operations], ["/informes", "doc", "Informes", reportsPage], ["/equipo", "team", "Equipo y automatización", team], ["/ajustes", "gear", "Ajustes y seguridad", settings]]],
@@ -118,7 +119,7 @@ async function authScreen(needsSetup) {
     e.preventDefault(); const f = e.target;
     if (needsSetup && f.p.value !== f.p2.value) { document.getElementById("auth-err").textContent = "Las contraseñas no coinciden."; return; }
     try { const r = await api(needsSetup ? "/auth/setup" : "/auth/login", { method: "POST", body: { username: f.u.value, password: f.p.value } });
-      state.csrf = r.csrf; state.user = r.username; shell(); location.hash = needsSetup ? "#/estrategia" : "#/"; route(); refreshFlags();
+      state.csrf = r.csrf; state.user = r.username; shell(); location.hash = "#/"; route(); refreshFlags();
     } catch (err) { document.getElementById("auth-err").textContent = err.message; }
   };
 }

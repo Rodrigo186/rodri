@@ -38,11 +38,18 @@ Si Windows bloquea los scripts, los `.bat` ya lanzan PowerShell con `-ExecutionP
 Desde el móvil o la tableta: solo si estás en el mismo ordenador o con el acceso remoto privado del apartado 9.
 
 ## 4. Pantallas
+- **Mercado** (pantalla de inicio): índices mundiales, sectores de EE. UU. (mapa de calor), divisas, bonos y materias
+  primas con variación del día y del mes, los que más suben/bajan de tu universo y un **buscador de cualquier acción,
+  ETF o fondo** (Yahoo Finance). «Abrir ficha» crea la ficha del valor sin añadirlo a tu lista. Si un valor no aparece,
+  escribe el ticker con el sufijo de su bolsa (ITX.MC, SAP.DE…). Datos con unos 15 minutos de retraso.
+- **Mi portafolio**: tarjeta **Presupuesto de inversión** (importe, fecha y nota). Solo *anota* una aportación de
+  efectivo en la plataforma para analizar y simular compras; **no mueve dinero** ni conecta ningún banco o bróker.
+  Debajo, el panel:
 - **Panel**: patrimonio total, capital aportado (dinero que has metido), coste de adquisición (lo que costaron
   las posiciones vivas), valor de mercado, efectivo, plusvalías latentes y realizadas, dividendos, rentabilidad
   total/diaria/mensual/anual (TWR y TIR), historial, distribución, noticias, alertas, órdenes pendientes y
   hora de la última sincronización.
-- **Cartera**: tabla ordenable, buscable y filtrable; gráficos por empresa, sector, país, divisa y tipo de activo.
+- **Posiciones**: tabla ordenable, buscable y filtrable; gráficos por empresa, sector, país, divisa y tipo de activo.
 - **Activo** (clic en un ticker): cotización, gráfico 1D–máx. con zoom y tus compras/ventas marcadas, tu inversión,
   **análisis técnico** (medias 50/200, RSI, MACD, Bollinger, soportes/resistencias, volatilidad, máximos de 52 semanas),
   **riesgo/rentabilidad histórica** a 1 mes, 6 meses y 1 año (peor 10 %, mediana, mejor 10 %, probabilidad de pérdida),

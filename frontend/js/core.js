@@ -31,7 +31,7 @@ export const ago = (s) => { if (!s) return "nunca"; const d = new Date(s.replace
   const m = Math.round((Date.now() - d) / 60000); if (m < 1) return "ahora mismo"; if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60); if (h < 48) return `hace ${h} h`; return `hace ${Math.round(h / 24)} días`; };
 export const SIDE = { buy: "Compra", sell: "Venta" };
-export const TYPE = { stock: "Acción", etf: "ETF", fund: "Fondo" };
+export const TYPE = { stock: "Acción", etf: "ETF", fund: "Fondo", index: "Índice" };
 export const CASH = { deposit: "Aportación", withdrawal: "Retirada", dividend: "Dividendo", interest: "Interés", fee: "Comisión", tax: "Impuesto", adjustment: "Ajuste" };
 
 export function logo(ticker, name, size = "") {
