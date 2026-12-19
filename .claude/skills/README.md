@@ -9,6 +9,7 @@ Ver `THIRD_PARTY_NOTICES.md` en la raíz para origen y licencias. Todas llevan u
 - Ideas y catalizadores: idea-generation (sin cortos), earnings-preview
 - Gestión del riesgo por operación: position-sizer, exit-manager, volatility-target-sizer (tope ≤ 100 %), backtest-expert
 - Propia del proyecto: comite-inversion (`/comite-inversion`): acta del comité con todo el equipo
+- Lectura de contenido público (YouTube, webs, GitHub): agent-reach (requiere `scripts/windows/instalar_complementos.bat`; sin canales con inicio de sesión)
 - Calidad de datos: data-quality-checker
 
 (*) portfolio-analysis necesita librerías extra (yfinance, PyPortfolioOpt, matplotlib). Instálalas, si la

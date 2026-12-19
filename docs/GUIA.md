@@ -156,3 +156,15 @@ por horizonte) y redacta un acta con oportunidades y **propuestas**. Se ejecuta 
 está abierta (configurable en «Tareas programadas») o con «Reunir al comité ahora». Consume de tu cuota de Claude Code.
 Nunca ejecuta operaciones ni mueve dinero: si te convence una propuesta, la preparas en Operaciones y la ejecutas tú
 en tu banco o bróker. Sin Claude Code, el acta se genera solo con cálculos locales y lo indica.
+
+## Complementos de Claude Code (opcionales, solo para este proyecto)
+- **claude-code-setup** (Anthropic): analiza el proyecto y recomienda skills, hooks y agentes.
+- **claude-mem**: Claude Code recuerda lo trabajado en sesiones anteriores de RIM. La memoria se guarda en tu equipo
+  (`%USERPROFILE%\.claude-mem`), separada por proyecto, así que no se mezcla con tu otro proyecto. Telemetría
+  desactivada y ocultación de secretos activada en este proyecto. Resume con Claude, así que gasta algo de tu cuota.
+  Recuerda que tus datos financieros que vea Claude quedarán en esa memoria local.
+- **Agent-Reach**: permite leer contenido público que Claude no alcanza (subtítulos de YouTube, webs, GitHub).
+  Se usa sin canales que requieran iniciar sesión.
+
+Instalación: ejecuta `scripts\windows\instalar_complementos.bat` (instala uv, Agent-Reach v1.6.2 y, si falta, Node.js,
+siempre preguntando) y luego abre Claude Code en la carpeta del proyecto: te pedirá confirmar los plugins del proyecto.
