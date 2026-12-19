@@ -6,6 +6,8 @@ Ver `THIRD_PARTY_NOTICES.md` en la raíz para origen y licencias. Todas llevan u
 - Investigación: investment-research, investment-checklist, quality-screen, management-deep-dive, competitive-analysis, comps-analysis, dcf-model, 3-statement-model, sector-overview
 - Resultados y seguimiento: earnings-analysis, earnings-review, thesis-tracker, thesis-drift, catalyst-calendar
 - Cartera y riesgo: portfolio-review, portfolio-analysis (*), scenario-analyzer, us-market-bubble-detector
+- Ideas y catalizadores: idea-generation (sin cortos), earnings-preview
+- Gestión del riesgo por operación: position-sizer, exit-manager, volatility-target-sizer (tope ≤ 100 %), backtest-expert
 - Calidad de datos: data-quality-checker
 
 (*) portfolio-analysis necesita librerías extra (yfinance, PyPortfolioOpt, matplotlib). Instálalas, si la

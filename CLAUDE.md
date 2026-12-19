@@ -11,10 +11,11 @@ Claude Code es la única IA del sistema (no hay Ollama ni otros modelos).
 ## Equipo y herramientas
 - Agentes (`.claude/agents/`): investigacion, financiero, noticias, macro, carteras, riesgos, operaciones, auditor,
   scenario-analyst y strategy-reviewer. Delega cuando el trabajo sea amplio; para preguntas sencillas usa la CLI tú mismo.
-- Skills (`.claude/skills/`, 19): investment-research, investment-checklist, quality-screen, management-deep-dive,
+- Skills (`.claude/skills/`, 25): investment-research, investment-checklist, quality-screen, management-deep-dive,
   competitive-analysis, comps-analysis, dcf-model, 3-statement-model, sector-overview, earnings-analysis, earnings-review,
   thesis-tracker, thesis-drift, catalyst-calendar, portfolio-review, portfolio-analysis, scenario-analyzer,
-  us-market-bubble-detector, data-quality-checker.
+  us-market-bubble-detector, data-quality-checker, idea-generation, earnings-preview,
+  position-sizer, exit-manager, volatility-target-sizer y backtest-expert (tamaño de posición, salidas y validación).
 - Datos locales (JSON) con `python scripts/rim_cli.py …`:
   | Comando | Para qué |
   |---|---|

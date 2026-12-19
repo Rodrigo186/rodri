@@ -2,10 +2,11 @@
 
 | Componente | Origen | Licencia | Ubicación |
 |---|---|---|---|
+| Skills idea-generation, earnings-preview (commit 18162e3) | github.com/anthropics/financial-services-plugins | Apache-2.0 | `.claude/skills/` (LICENSE en cada carpeta) |
 | Skills dcf-model, comps-analysis, competitive-analysis, 3-statement-model, earnings-analysis, sector-overview, catalyst-calendar | github.com/anthropics/financial-services | Apache-2.0 | `.claude/skills/` (LICENSE en cada carpeta) |
 | Skill portfolio-analysis | github.com/sk2977/PortfolioAnalysis-Public | MIT | `.claude/skills/portfolio-analysis` |
 | Skills investment-checklist, investment-research, earnings-review, thesis-tracker, thesis-drift, portfolio-review, management-deep-dive, quality-screen + herramientas | github.com/FernandoAbishai/ai-value-investing-agents | MIT | `.claude/skills/`, `tools/value_investing/` |
-| Skills us-market-bubble-detector, scenario-analyzer, data-quality-checker + agentes scenario-analyst, strategy-reviewer | github.com/tradermonty/claude-trading-skills | MIT | `.claude/skills/`, `.claude/agents/` |
+| Skills us-market-bubble-detector, scenario-analyzer, data-quality-checker, position-sizer, backtest-expert, exit-manager, volatility-target-sizer (commit 29433b8) + agentes scenario-analyst, strategy-reviewer | github.com/tradermonty/claude-trading-skills | MIT | `.claude/skills/`, `.claude/agents/` |
 | fredtai/Fintech-research | github.com/fredtai/Fintech-research | Apache-2.0 | Solo consultado como referencia; no se copia código |
 | Apache ECharts 5.6.0 | echarts.apache.org | Apache-2.0 | `frontend/vendor/echarts` |
 | Inter, JetBrains Mono | rsms.me/inter, jetbrains.com/mono | SIL OFL 1.1 | `frontend/vendor/fonts` |
