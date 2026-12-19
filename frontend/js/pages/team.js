@@ -38,7 +38,7 @@ export default async function (view, _arg, alive) {
     <div class="right" style="flex-wrap:wrap;gap:8px"><span class="badge ${d.claude.available ? "green" : "amber"}">${d.claude.available ? "Claude Code disponible" : "Claude Code no encontrado"}</span>
       <button class="btn primary sm" id="cm-run">Reunir al comité ahora</button></div></div>
     <p class="small muted" style="margin:0 0 10px">El Director (Claude Code) reúne lo que preparan los agentes (mercado, cartera, riesgos, noticias, macro y cribado por horizonte) y redacta un acta con oportunidades y <b>propuestas</b>. Nunca ejecuta operaciones ni mueve dinero.
-      Programado: ${cj.enabled ? `cada ${Math.round((cj.interval_min || 1440) / 60)} h` : "desactivado"} · última reunión: ${cj.last_run ? `${dt(cj.last_run, true)} (${esc(ago(cj.last_run))})` : "nunca"}. Cada reunión consume de tu cuota de Claude Code.</p>
+      Programado: ${cj.enabled ? `cada ${Math.round((cj.interval_min || 1440) / 60)} h` : "desactivado"} · última reunión: ${cm ? `${dt(cm.created_at, true)} (${esc(ago(cm.created_at))})` : "nunca"}${cj.enabled && cj.last_run ? ` · próxima automática hacia ${dt(new Date(new Date(cj.last_run).getTime() + (cj.interval_min || 1440) * 60000).toISOString(), true)}` : ""}. Cada reunión consume de tu cuota de Claude Code.</p>
     <div id="cm-body">${cm ? `<div class="xs muted" style="margin-bottom:8px">Acta del ${dt(cm.created_at, true)} · fuentes: ${esc(JSON.parse(cm.sources || "[]").join(", "))} · incertidumbre ${esc(cm.uncertainty || "—")}</div><div class="md acta">${md(cm.content)}</div>`
       : emptyState("Todavía no se ha reunido", "Pulsa «Reunir al comité ahora» (tarda alrededor de un minuto).")}</div></div>
 

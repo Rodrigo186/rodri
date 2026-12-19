@@ -33,11 +33,11 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/scripts/hooks/proteger_reglas.py\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/proteger_reglas.sh\"",
             "timeout": 10
           }
         ]

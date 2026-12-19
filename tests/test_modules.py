@@ -154,3 +154,23 @@ def test_hook_protege_dinero_real_y_datos_privados(tmp_path):
     assert run({"file_path": str(root / "data" / "rim.db"), "content": "x"}) == 2
     assert run({"file_path": str(root / "backend/rim/main.py"), "new_string": "REAL_TRADING_ENABLED = False"}) == 0
     assert run({"file_path": str(root / "docs" / "datos.md"), "content": "x"}) == 0
+    # el código fuente de backend/rim/data/ no es «datos»: se puede editar
+    assert run({"file_path": str(root / "backend/rim/data/overview.py"), "new_string": "x = 1"}) == 0
+    assert run({"file_path": str(root / "logs" / "rim.log"), "content": "x"}) == 2
+    # comandos Bash
+    activar = "REAL_TRADING_" + "ENABLED = True"
+    assert run({"command": "echo x > data/rim.json"}) == 2
+    assert run({"command": "rm -rf backups/"}) == 2
+    assert run({"command": "python -c 'print(1)' && echo " + activar}) == 2
+    assert run({"command": "ls data/ && cat logs/rim.log | tail -3"}) == 0
+    assert run({"command": "sed -i 's/a/b/' backend/rim/data/overview.py"}) == 0
+
+
+def test_paquete_data_no_ignorado_por_git():
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run(["git", "check-ignore", "-q", "backend/rim/data/overview.py"], cwd=root)
+    assert r.returncode == 1, "backend/rim/data/ es código y debe subirse a GitHub"
+    r = subprocess.run(["git", "check-ignore", "-q", "data/rim.db"], cwd=root)
+    assert r.returncode == 0, "los datos privados de data/ deben seguir ignorados"

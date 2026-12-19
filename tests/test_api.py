@@ -151,6 +151,26 @@ def test_presupuesto_registra_aportacion_sin_mover_dinero(demo_client):
     assert c.get("/api/dashboard").json()["profile_budget"] >= 2500
 
 
+def test_presupuesto_sin_perfil_no_da_el_perfil_por_hecho(demo_client):
+    from rim import db
+    c = demo_client
+    old = db.get_setting("profile", {})
+    try:
+        db.set_setting("profile", {})
+        assert c.post("/api/budget", json={"amount_eur": 1000}).status_code == 200
+        assert c.get("/api/dashboard").json()["profile_set"] is False
+    finally:
+        db.set_setting("profile", old)
+
+
+def test_comite_no_se_lanza_solo_al_instalar_ni_en_demo(demo_client):
+    from rim import config, db, scheduler
+    scheduler.init_jobs()
+    job = db.q1("SELECT * FROM jobs WHERE name='comite'")
+    assert job["last_run"]  # primera reunión automática dentro de un intervalo, no al arrancar
+    assert scheduler._due({**job, "last_run": "2000-01-01T00:00:00+00:00"}) is (not config.DEMO)
+
+
 def test_mercado_sin_conexion_no_inventa_datos(demo_client):
     r = demo_client.get("/api/market")
     assert r.status_code == 200

@@ -171,9 +171,15 @@ def dashboard(s=S):
             "by_type": finance.group_weights(st["positions"], "type"), "positions": st["positions"][:10],
             "news": top_news, "alerts": alerts.active(12), "pending_orders": pending,
             "read_only": db.get_setting("read_only", False), "kill_switch": db.get_setting("kill_switch", False),
-            "profile_set": bool(db.get_setting("profile")), "profile_budget": (db.get_setting("profile", {}) or {}).get("budget_eur"), "demo": config.DEMO,
+            "profile_set": _profile_complete(), "profile_budget": (db.get_setting("profile", {}) or {}).get("budget_eur"), "demo": config.DEMO,
             "investments": state.investments(),
             "first_deposit": db.q1("SELECT date, amount_eur FROM cash_movements WHERE type='deposit' ORDER BY date, id LIMIT 1")}
+
+
+def _profile_complete() -> bool:
+    """El perfil cuenta como hecho solo si el titular indicó horizonte o tolerancia al riesgo (no basta el presupuesto)."""
+    prof = db.get_setting("profile", {}) or {}
+    return bool(prof.get("horizon_years") or prof.get("risk_tolerance"))
 
 
 @app.get("/api/portfolio")

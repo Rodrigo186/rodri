@@ -118,7 +118,7 @@ export default async function (view, _arg, alive) {
       view.querySelector("#t-name").textContent = st.name || st.sym;
       view.querySelector("#t-meta").textContent = "Cargando…";
       try { last = await api(`/market/chart?symbol=${encodeURIComponent(st.sym)}&period=${st.period}`); }
-      catch (e) { if (my !== seq || !alive()) return; last = null; view.querySelector("#t-meta").textContent = "No disponible: " + e.message; el.innerHTML = emptyState("Sin gráfico", "Yahoo Finance no devolvió datos para este símbolo o periodo."); c = null; return; }
+      catch (e) { if (my !== seq || !alive()) return; last = null; view.querySelector("#t-meta").textContent = "No disponible: " + e.message; if (c) { c.dispose(); c = null; } el.innerHTML = emptyState("Sin gráfico", "Yahoo Finance no devolvió datos para este símbolo o periodo."); c = null; return; }
       if (my !== seq || !alive()) return;
     }
     const x = last; if (!x) return;
@@ -136,7 +136,7 @@ export default async function (view, _arg, alive) {
     if (openable) view.querySelector("#t-open-b").onclick = (e) => busy(e.currentTarget, async () => {
       const o = await api("/market/open", { method: "POST", body: { symbol: x.symbol, name: x.name, type: x.type === "ETF" ? "etf" : x.type === "MUTUALFUND" ? "fund" : "stock" } });
       location.hash = "#/activo/" + encodeURIComponent(o.ticker); }).catch(() => {});
-    if (!x.candles.length) { el.innerHTML = emptyState("Sin velas", "No hay datos para este periodo."); c = null; return; }
+    if (!x.candles.length) { if (c) { c.dispose(); c = null; } el.innerHTML = emptyState("Sin velas", "No hay datos para este periodo."); c = null; return; }
 
     const fmtT = (ms) => { const dd = new Date(ms); return intraday
       ? dd.toLocaleString("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })

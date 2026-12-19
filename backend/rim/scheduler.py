@@ -10,7 +10,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import agents, audit, backup, committee, db, reports
+from . import agents, audit, backup, committee, config, db, reports
 
 log = logging.getLogger("rim.scheduler")
 
@@ -35,9 +35,19 @@ _stop = threading.Event()
 _running: set[str] = set()
 
 
+# Tareas que consumen la cuota de Claude Code: nunca se lanzan solas nada más instalar ni en modo demo.
+COSTOSAS = {"comite"}
+
+
 def init_jobs() -> None:
     for name, (iv, _, _) in JOBS.items():
-        db.run("INSERT OR IGNORE INTO jobs(name, interval_min, enabled) VALUES(?,?,1)", (name, iv))
+        if name in COSTOSAS:
+            # Primera ejecución automática al cabo de un intervalo completo (el titular puede lanzarlo antes a mano)
+            db.run("INSERT OR IGNORE INTO jobs(name, interval_min, enabled, last_run, last_status, last_message) "
+                   "VALUES(?,?,1,?,?,?)", (name, iv, audit.now_iso(), "pendiente", "Programado; aún no se ha reunido"))
+            db.run("UPDATE jobs SET last_run=? WHERE name=? AND last_run IS NULL", (audit.now_iso(), name))
+        else:
+            db.run("INSERT OR IGNORE INTO jobs(name, interval_min, enabled) VALUES(?,?,1)", (name, iv))
 
 
 def list_jobs() -> list[dict]:
@@ -79,6 +89,8 @@ def run_job(name: str, actor: str = "planificador") -> dict:
 
 def _due(job: dict) -> bool:
     if not job["enabled"]:
+        return False
+    if job["name"] in COSTOSAS and config.DEMO:
         return False
     if not job["last_run"]:
         return True

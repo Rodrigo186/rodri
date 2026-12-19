@@ -74,5 +74,6 @@ Antes de una conclusión importante, pásala por el agente **auditor** (y por **
 - Tests: `python -m pytest -q`. Demo con datos ficticios: `python run.py --demo --port 8766`.
 - Plugins solo de este proyecto (`.claude/settings.json`): claude-mem (memoria entre sesiones, local, telemetría desactivada) y
   claude-code-setup (recomendaciones de automatización). Complementos de Windows: `scripts/windows/instalar_complementos.bat`.
-- Un hook (`scripts/hooks/proteger_reglas.py`) bloquea editar datos privados (.env, data/, backups/, logs/) y activar el dinero real.
+- Un hook (`scripts/hooks/proteger_reglas.sh` → `.py`) bloquea editar o modificar por Bash los datos privados de la raíz
+  (.env, data/, backups/, logs/, secrets/) y activar el dinero real; si no encuentra Python, bloquea. Es una barrera extra, no perfecta.
 - Solo escucha en 127.0.0.1. No añadas dependencias sin revisar licencia, seguridad y compatibilidad con Windows.

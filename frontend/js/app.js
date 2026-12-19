@@ -119,7 +119,7 @@ async function authScreen(needsSetup) {
     e.preventDefault(); const f = e.target;
     if (needsSetup && f.p.value !== f.p2.value) { document.getElementById("auth-err").textContent = "Las contraseñas no coinciden."; return; }
     try { const r = await api(needsSetup ? "/auth/setup" : "/auth/login", { method: "POST", body: { username: f.u.value, password: f.p.value } });
-      state.csrf = r.csrf; state.user = r.username; shell(); location.hash = "#/"; route(); refreshFlags();
+      state.csrf = r.csrf; state.user = r.username; shell(); location.hash = needsSetup ? "#/estrategia" : "#/"; route(); refreshFlags();
     } catch (err) { document.getElementById("auth-err").textContent = err.message; }
   };
 }
