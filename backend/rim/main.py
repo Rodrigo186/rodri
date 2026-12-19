@@ -15,8 +15,8 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, committee, config, db,
-               diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy, technical)
+from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, committee, config, coresat, db,
+               diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, sizing, state, strategy, technical)
 from .brokers import csv_import, get_broker
 from .brokers import status as broker_status
 from .data import fx, macro, market, news, overview
@@ -276,6 +276,12 @@ def asset_technical(ticker: str, s=S):
     tech["risk"] = rk
     tech["scores"] = technical.horizon_scores(tech, qs, f.get("valuation") if f.get("available") else None, rk, inst)
     return tech
+
+
+@app.get("/api/asset/{ticker}/plan")
+def asset_plan(ticker: str, s=S):
+    """Propuesta de tamaño de posición, stop, objetivo y revisión de salida. No crea órdenes."""
+    return sizing.position_plan(ticker.upper())
 
 
 @app.post("/api/asset/{ticker}/refresh")
@@ -649,8 +655,11 @@ def get_risk(s=S):
 def put_limits(body: dict = Body(...), s=S):
     lim = {k: v for k, v in body.items() if k in risk.DEFAULT_LIMITS and k != "allowed_types"}
     for k, v in lim.items():
-        if not isinstance(v, (int, float)) or v < 0:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or (k.endswith("_pct") and v > 1) or v > 1e9:
             raise HTTPException(400, f"Valor no válido para {k}")
+    # si el tope del satélite coincide con el de tu perfil no se guarda como fijo: así sigue al perfil si lo cambias
+    if lim.get("max_satellite_pct") == coresat.SATELLITE_BY_TOLERANCE[coresat.policy()["tolerance"]]:
+        lim.pop("max_satellite_pct")
     db.set_setting("risk_limits", lim)
     audit.record(s["username"], "limites.actualizados", lim)
     return risk.limits()
@@ -662,6 +671,15 @@ def get_tax(year: int | None = None, s=S):
     st = state.current()
     divs = sum(m["amount_eur"] for m in db.q("SELECT amount_eur FROM cash_movements WHERE type IN ('dividend','interest') AND substr(date,1,4)=?", (str(y),)))
     return risk.tax_report(st["realized"], divs, y, db.q("SELECT * FROM transactions"))
+
+
+@app.get("/api/core-satellite")
+def core_satellite(s=S):
+    """Reparto núcleo/satélite actual, límites, incumplimientos y núcleo propuesto según el perfil."""
+    st = state.current()
+    cs = coresat.status(st, state.instruments())
+    prof = db.get_setting("profile", {}) or {}
+    return {**cs, "plan": coresat.core_plan(prof, cs["total_eur"], cs["policy"]), "profile_set": _profile_complete()}
 
 
 @app.get("/api/rebalance")

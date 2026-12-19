@@ -6,7 +6,7 @@ from .fmt import eur, num, pct
 import math
 from datetime import date, timedelta
 
-from . import db, finance
+from . import coresat, db, finance
 
 DEFAULT_LIMITS = {
     "max_position_pct": 0.20,        # peso máximo por empresa individual
@@ -18,6 +18,10 @@ DEFAULT_LIMITS = {
     "max_daily_orders_eur": 10000.0,
     "min_cash_eur": 0.0,
     "allowed_types": ["stock", "etf", "fund"],
+    # Núcleo + satélite (ver coresat.py). El tope del satélite sale del perfil mientras el titular no lo fije.
+    "max_satellite_pct": coresat.DEFAULTS["max_satellite_pct"],
+    "max_satellite_position_pct": coresat.DEFAULTS["max_satellite_position_pct"],
+    "max_core_ter": coresat.DEFAULTS["max_core_ter"],
 }
 
 # Escenarios de crisis: caída hipotética por tipo/sector (inspirados en episodios históricos; aproximados).
@@ -49,7 +53,10 @@ def _add_months(d: date, n: int) -> date:
 
 
 def limits() -> dict:
-    return {**DEFAULT_LIMITS, **db.get_setting("risk_limits", {})}
+    lim = {**DEFAULT_LIMITS, **db.get_setting("risk_limits", {})}
+    pol = coresat.policy()   # el tope del satélite depende del perfil si no se ha fijado a mano
+    lim.update({k: pol[k] for k in ("max_satellite_pct", "max_satellite_position_pct", "max_core_ter")})
+    return lim
 
 
 def spanish_savings_tax(base: float, year: int | None = None) -> float:
@@ -158,6 +165,9 @@ def analyze(state: dict) -> dict:
         add("baja", "liquidez", f"El efectivo supone el {pct(summ['cash_eur'] / total, 1)} del patrimonio (posible inflación/coste de oportunidad).")
     if summ["cash_eur"] < -0.005:
         add("alta", "efectivo", "El efectivo calculado es negativo: revisa aportaciones y operaciones registradas.")
+    # Núcleo + satélite: límites de concentración de las ideas de corto y medio plazo
+    cs = coresat.status(state, {r["ticker"]: r for r in db.q("SELECT * FROM instruments")})
+    findings.extend(cs["breaches"])
 
     # Volatilidad, correlación y caída máxima a partir de precios históricos (1 año)
     cut = (date.today() - timedelta(days=400)).isoformat()
@@ -240,7 +250,7 @@ def analyze(state: dict) -> dict:
             ter += inst["ter"] * (p["market_value_eur"] or 0) / mv
     return {
         "findings": findings, "limits": lim, "by_sector": by_sector, "by_country": by_country, "by_currency": by_ccy,
-        "by_type": finance.group_weights(pos, "type"), "volatility": vol, "portfolio_volatility": port_vol, "volatility_coverage": coverage,
+        "by_type": finance.group_weights(pos, "type"), "volatility": vol, "portfolio_volatility": port_vol, "volatility_coverage": coverage, "core_satellite": cs,
         "var95_month_eur": var95, "correlation": {"tickers": corr_tickers, "matrix": corr_matrix},
         "stress": stress, "fees_paid_ratio": fees_ratio, "weighted_ter": ter,
         "method": ("Volatilidad y correlaciones con rendimientos diarios del último año (precios de cierre). VaR 95 % "
