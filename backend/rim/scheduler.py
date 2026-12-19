@@ -10,7 +10,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import agents, audit, backup, db, reports
+from . import agents, audit, backup, committee, db, reports
 
 log = logging.getLogger("rim.scheduler")
 
@@ -22,12 +22,13 @@ JOBS = {
     "historicos": (1440, "Históricos de precios y dividendos", agents.operativo_sync_history),
     "macro": (1440, "Indicadores macroeconómicos", agents.macro_run),
     "fundamentales": (10080, "Fundamentales SEC EDGAR y cribado", lambda: (agents.financiero_refresh(), agents.investigacion_screen())),
+    "comite": (1440, "Comité de inversión diario (Claude Code)", committee.run),
     "informe_diario": (1440, "Informe diario", lambda: reports.generate("diario")),
     "informe_semanal": (10080, "Informe semanal", lambda: reports.generate("semanal")),
     "informe_mensual": (43200, "Informe mensual", lambda: reports.generate("mensual")),
     "copia_seguridad": (1440, "Copia de seguridad", lambda: backup.create("auto")),
 }
-MIN_INTERVAL = {"cotizaciones": 5, "noticias": 15}
+MIN_INTERVAL = {"cotizaciones": 5, "noticias": 15, "comite": 240}
 
 _thread: threading.Thread | None = None
 _stop = threading.Event()

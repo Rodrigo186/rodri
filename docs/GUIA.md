@@ -38,12 +38,21 @@ Si Windows bloquea los scripts, los `.bat` ya lanzan PowerShell con `-ExecutionP
 Desde el móvil o la tableta: solo si estás en el mismo ordenador o con el acceso remoto privado del apartado 9.
 
 ## 4. Pantallas
-- **Mercado** (pantalla de inicio): índices mundiales, sectores de EE. UU. (mapa de calor), divisas, bonos y materias
-  primas con variación del día y del mes, los que más suben/bajan de tu universo y un **buscador de cualquier acción,
-  ETF o fondo** (Yahoo Finance). «Abrir ficha» crea la ficha del valor sin añadirlo a tu lista. Si un valor no aparece,
-  escribe el ticker con el sufijo de su bolsa (ITX.MC, SAP.DE…). Datos con unos 15 minutos de retraso.
-- **Mi portafolio**: tarjeta **Presupuesto de inversión** (importe, fecha y nota). Solo *anota* una aportación de
-  efectivo en la plataforma para analizar y simular compras; **no mueve dinero** ni conecta ningún banco o bróker.
+- **Mercado** (pantalla de inicio, estilo terminal de gráficos): cinta de índices, **gráfico de velas** de cualquier
+  símbolo (1 día a máximo; velas de 5 min a 1 mes) con medias 20/50/200, Bollinger, volumen y RSI, y una **lista de
+  mercados por pestañas**: índices, bolsa española, grandes de EE. UU. y Europa, ETF, sectores, divisas y materias
+  primas, y criptomonedas. Clic en cualquier fila para verla en el gráfico. Además, mapa de calor de sectores, los que
+  más suben/bajan de tu universo y un **buscador de cualquier acción, ETF o fondo** (Yahoo Finance) con «Ver gráfico» y
+  «Abrir ficha». Si un valor no aparece, escribe el ticker con el sufijo de su bolsa (ITX.MC, SAP.DE…). Datos con unos
+  15 minutos de retraso. El análisis técnico tiene capacidad predictiva limitada.
+- **Mi portafolio**: franja con **presupuesto inicial → total aportado → lo que tenemos hoy → ganancia total** (€ y %),
+  mejor y menos rentable inversión y el botón «Añadir presupuesto» (solo *anota* una aportación; **no mueve dinero** ni
+  conecta ningún banco o bróker). Gráfico **«Evolución de mis inversiones»** en euros o en «% ganado» sobre lo aportado,
+  y **«Mis inversiones, una a una»**: cuánto metiste en cada una, cuánto vale, cuánto has ganado (latente + ventas +
+  dividendos), su rentabilidad y su evolución desde la primera compra, con un gráfico de ganancia por inversión.
+  Cómo trabajar con tu banco (p. ej. imagin/CaixaBank): no hay conexión automática (no ofrecen una API pública para
+  particulares y además las conexiones están desactivadas por decisión del titular). Tú compras en tu banco y registras
+  la compra en **Movimientos** (a mano o con la plantilla CSV); la plataforma calcula todo lo demás.
   Debajo, el panel:
 - **Panel**: patrimonio total, capital aportado (dinero que has metido), coste de adquisición (lo que costaron
   las posiciones vivas), valor de mercado, efectivo, plusvalías latentes y realizadas, dividendos, rentabilidad
@@ -137,3 +146,13 @@ Recomendación: **Tailscale** (plan personal gratuito) o **WireGuard** propio.
 | Sin cotizaciones | Diagnóstico → Red. Puede ser un límite temporal de la fuente; reintenta más tarde |
 | Fundamentales vacíos | Configura el contacto SEC en Ajustes; empresas no estadounidenses pueden no tener datos SEC |
 | Olvidé la contraseña | No hay recuperación remota. Restaura una copia o, con la app detenida, borra la tabla de usuarios (se pierde solo el usuario, no los datos) con `python scripts/restablecer_titular.py` (ver `docs/SEGURIDAD.md`) |
+
+## Equipo y comité de inversión
+En **Equipo y automatización** ves el organigrama: el Director, ocho departamentos (investigación, financiero, noticias,
+macro, carteras, riesgos, operaciones y auditoría), cada uno con su agente automático de la plataforma y su
+especialista de Claude Code, más los especialistas de escenarios y segunda opinión. Arriba está el **Comité de
+inversión diario**: Claude Code reúne lo que preparan los agentes (mercado, cartera, riesgos, noticias, macro y cribado
+por horizonte) y redacta un acta con oportunidades y **propuestas**. Se ejecuta una vez al día mientras la aplicación
+está abierta (configurable en «Tareas programadas») o con «Reunir al comité ahora». Consume de tu cuota de Claude Code.
+Nunca ejecuta operaciones ni mueve dinero: si te convence una propuesta, la preparas en Operaciones y la ejecutas tú
+en tu banco o bróker. Sin Claude Code, el acta se genera solo con cálculos locales y lo indica.

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, config, db,
+from . import (APP_NAME, __version__, agents, alerts, analysis, assistant, audit, auth, backup, bootstrap, committee, config, db,
                diagnostics, finance, llm, orders, reports, risk, scheduler, simulator, state, strategy, technical)
 from .brokers import csv_import, get_broker
 from .brokers import status as broker_status
@@ -171,7 +171,9 @@ def dashboard(s=S):
             "by_type": finance.group_weights(st["positions"], "type"), "positions": st["positions"][:10],
             "news": top_news, "alerts": alerts.active(12), "pending_orders": pending,
             "read_only": db.get_setting("read_only", False), "kill_switch": db.get_setting("kill_switch", False),
-            "profile_set": bool(db.get_setting("profile")), "profile_budget": (db.get_setting("profile", {}) or {}).get("budget_eur"), "demo": config.DEMO}
+            "profile_set": bool(db.get_setting("profile")), "profile_budget": (db.get_setting("profile", {}) or {}).get("budget_eur"), "demo": config.DEMO,
+            "investments": state.investments(),
+            "first_deposit": db.q1("SELECT date, amount_eur FROM cash_movements WHERE type='deposit' ORDER BY date, id LIMIT 1")}
 
 
 @app.get("/api/portfolio")
@@ -505,6 +507,16 @@ def market_search(q: str = "", s=S):
         raise HTTPException(502, f"Búsqueda no disponible: {str(e)[:200]}")
 
 
+@app.get("/api/market/chart")
+def market_chart(symbol: str, period: str = "6m", s=S):
+    try:
+        return overview.ohlc(symbol, period)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"No se pudo descargar el gráfico: {e}")
+
+
 @app.post("/api/market/open")
 def market_open(body: dict = Body(...), s=S):
     """Abre la ficha de cualquier valor buscado: lo da de alta y descarga sus datos (no lo añade a investigación)."""
@@ -721,10 +733,40 @@ def list_agents(s=S):
     for k, (name, desc) in agents.AGENTS.items():
         last = db.q1("SELECT created_at, kind, uncertainty, data_as_of FROM research WHERE agent=? ORDER BY id DESC LIMIT 1", (k,))
         out.append({"key": k, "name": name, "description": desc, "last": last})
-    return {"agents": out, "jobs": scheduler.list_jobs(), "automation": db.get_setting("automation", True)}
+    return {"agents": out, "jobs": scheduler.list_jobs(), "automation": db.get_setting("automation", True),
+            "committee": committee.latest(), "claude": {"available": bool(llm.claude_path()), "provider": llm.settings()["provider"]},
+            "claude_agents": _claude_team(), "skills": _skills()}
 
 
-AGENT_RUN = {"director": lambda: agents.director_cycle(full=True), "investigacion": agents.investigacion_screen,
+def _frontmatter(path) -> dict:
+    try:
+        txt = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    if not txt.startswith("---"):
+        return {}
+    head = txt.split("---", 2)[1]
+    out = {}
+    for line in head.splitlines():
+        if ":" in line and not line.startswith(" "):
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.strip().strip('"')
+    return out
+
+
+def _claude_team() -> list[dict]:
+    d = config.ROOT / ".claude" / "agents"
+    return [{"name": fm.get("name", f.stem), "description": fm.get("description", ""), "tools": fm.get("tools", "")}
+            for f in sorted(d.glob("*.md")) if (fm := _frontmatter(f))]
+
+
+def _skills() -> list[dict]:
+    d = config.ROOT / ".claude" / "skills"
+    return [{"name": fm.get("name", f.parent.name), "description": fm.get("description", "")[:220]}
+            for f in sorted(d.glob("*/SKILL.md")) if (fm := _frontmatter(f))]
+
+
+AGENT_RUN = {"comite": committee.run, "director": lambda: agents.director_cycle(full=True), "investigacion": agents.investigacion_screen,
              "financiero": agents.financiero_refresh, "noticias": agents.noticias_run, "macro": agents.macro_run,
              "carteras": agents.carteras_rebalance, "riesgos": agents.riesgos_run, "operativo": agents.operativo_sync_quotes,
              "auditor": agents.auditor_run}

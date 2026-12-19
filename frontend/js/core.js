@@ -162,6 +162,7 @@ export function md(src) {
     const h = l.match(/^(#{1,4})\s+(.*)/);
     if (h) out.push(`<h${Math.min(h[1].length + 1, 4)}>${inline(h[2])}</h${Math.min(h[1].length + 1, 4)}>`);
     else if (l.trim() === "---") out.push('<div class="sep"></div>');
+    else if (/^&gt;\s?/.test(l.trim())) out.push(`<blockquote>${inline(l.trim().replace(/^&gt;\s?/, ""))}</blockquote>`);
     else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
   }
   flushTable(); if (list) out.push("</ul>");

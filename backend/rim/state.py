@@ -79,3 +79,47 @@ def returns() -> dict:
 
 def invalidate() -> None:
     _cache.clear()
+
+
+def investments() -> list[dict]:
+    """Cada inversión realizada (abierta o cerrada): cuánto se metió, cuánto vale, cuánto se ha ganado y su evolución."""
+    st = current()
+    pos = {p["ticker"]: p for p in st["positions"]}
+    inst = instruments()
+    txs = db.q("SELECT * FROM transactions ORDER BY date, id")
+    divs = {r["ticker"]: r["s"] for r in db.q("SELECT UPPER(ticker) ticker, SUM(amount_eur) s FROM cash_movements "
+                                                "WHERE type='dividend' AND ticker IS NOT NULL GROUP BY UPPER(ticker)")}
+    out: dict[str, dict] = {}
+    for t in txs:
+        tk = t["ticker"].upper()
+        _, price = finance.norm_ccy(t["currency"], float(t["price"]))
+        gross = float(t["quantity"]) * price * float(t["fx_to_eur"] or 1)
+        o = out.setdefault(tk, {"ticker": tk, "name": (inst.get(tk) or {}).get("name") or tk, "type": (inst.get(tk) or {}).get("type") or "stock",
+                                "invested_eur": 0.0, "sold_eur": 0.0, "buys": 0, "sells": 0, "first_date": t["date"][:10]})
+        if t["side"] == "buy":
+            o["invested_eur"] += gross + float(t["fees_eur"] or 0); o["buys"] += 1
+        else:
+            o["sold_eur"] += gross - float(t["fees_eur"] or 0); o["sells"] += 1
+        o["last_date"] = t["date"][:10]
+    real: dict[str, float] = {}
+    for r in st["realized"]:
+        real[r["ticker"]] = real.get(r["ticker"], 0) + r["gain_eur"]
+    for tk, o in out.items():
+        p = pos.get(tk)
+        o["open"] = p is not None
+        o["quantity"] = p["quantity"] if p else 0
+        o["cost_open_eur"] = p["cost_eur"] if p else 0
+        o["value_eur"] = p["market_value_eur"] if p else 0
+        o["unrealized_eur"] = p["pnl_eur"] if p else 0
+        o["realized_eur"] = real.get(tk, 0.0)
+        o["dividends_eur"] = divs.get(tk, 0.0)
+        o["day_change_pct"] = p["day_change_pct"] if p else None
+        o["weight"] = p["weight"] if p else None
+        o["total_gain_eur"] = None if (p and p["pnl_eur"] is None) else (o["unrealized_eur"] or 0) + o["realized_eur"] + o["dividends_eur"]
+        o["return_pct"] = (o["total_gain_eur"] / o["invested_eur"]) if (o["total_gain_eur"] is not None and o["invested_eur"]) else None
+        rows = db.q("SELECT date, close FROM prices WHERE ticker=? AND date>=? ORDER BY date", (tk, o["first_date"]))
+        step = max(1, len(rows) // 60)
+        o["spark"] = [r["close"] for r in rows[::step]] + ([rows[-1]["close"]] if rows and (len(rows) - 1) % step else [])
+    res = list(out.values())
+    res.sort(key=lambda o: (not o["open"], -(o["value_eur"] or 0), -(o["invested_eur"])))
+    return res

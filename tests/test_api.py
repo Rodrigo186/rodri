@@ -155,8 +155,34 @@ def test_mercado_sin_conexion_no_inventa_datos(demo_client):
     r = demo_client.get("/api/market")
     assert r.status_code == 200
     d = r.json()
-    assert {g["key"] for g in d["groups"]} == {"indices", "sectores", "macro"}
+    assert {"indices", "sectores", "macro", "espana", "eeuu", "cripto"} <= {g["key"] for g in d["groups"]}
+    assert all(k in {g["key"] for g in d["groups"]} for k, _ in d["tabs"])
     assert d["live"] is False and all(i.get("price") is None for g in d["groups"] for i in g["items"])  # demo = sin red
     assert d["movers"]["count"] >= 1
     assert demo_client.get("/api/market/search?q=apple").status_code == 502
     assert demo_client.post("/api/market/open", json={"symbol": "../etc"}).status_code == 400
+    assert demo_client.get("/api/market/chart?symbol=../x").status_code == 400
+    assert demo_client.get("/api/market/chart?symbol=^GSPC&period=1y").status_code == 502  # sin red: error, no datos inventados
+
+
+def test_equipo_y_comite_sin_ia_lo_indica(demo_client, monkeypatch):
+    from rim import llm
+    monkeypatch.setattr(llm, "claude_path", lambda: None)
+    d = demo_client.get("/api/agents").json()
+    assert len(d["claude_agents"]) == 10 and len(d["skills"]) >= 19
+    assert any(j["name"] == "comite" for j in d["jobs"])
+    r = demo_client.post("/api/agents/comite/run").json()
+    assert r["ai"] is False
+    acta = demo_client.get("/api/agents").json()["committee"]["content"]
+    assert "sin IA" in acta and "CRIBADO POR HORIZONTE" in acta
+
+
+def test_inversiones_una_a_una_cuadran_con_el_resumen(demo_client):
+    d = demo_client.get("/api/dashboard").json()
+    inv = d["investments"]
+    assert inv and all({"invested_eur", "value_eur", "total_gain_eur", "return_pct", "open"} <= set(i) for i in inv)
+    s = d["summary"]
+    abiertas = [i for i in inv if i["open"]]
+    assert abs(sum(i["value_eur"] for i in abiertas) - s["market_value_eur"]) < 0.01
+    assert abs(sum(i["realized_eur"] for i in inv) - s["realized_pnl_eur"]) < 0.01
+    assert d["first_deposit"]["amount_eur"] > 0
