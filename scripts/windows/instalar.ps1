@@ -34,8 +34,8 @@ New-Item -ItemType Directory -Force -Path $RIM_DATA, (Join-Path $RIM_ROOT "backu
 & $RIM_PY -c "import sys; sys.path.insert(0, r'$RIM_ROOT\backend'); from rim import db; db.migrate(); print('ok')" | Out-Null
 Write-Ok "Base de datos local preparada en data\"
 
-# Accesos directos en el escritorio (solo crea archivos .lnk/.url nuevos)
-$desk = [Environment]::GetFolderPath("Desktop")
+# Accesos directos en el menu Inicio, no en el escritorio (solo crea archivos .lnk nuevos)
+$desk = [Environment]::GetFolderPath("Programs")
 $sh = New-Object -ComObject WScript.Shell
 $lnk = $sh.CreateShortcut((Join-Path $desk "Rodrigo Investment Management.lnk"))
 $lnk.TargetPath = Join-Path $RIM_ROOT "scripts\windows\iniciar.bat"
@@ -49,7 +49,7 @@ $lnk2.TargetPath = Join-Path $RIM_ROOT "scripts\windows\detener.bat"
 $lnk2.WorkingDirectory = $RIM_ROOT
 $lnk2.IconLocation = "$env:SystemRoot\System32\SHELL32.dll,27"
 $lnk2.Save()
-Write-Ok "Accesos directos creados en el escritorio"
+Write-Ok "Accesos directos creados en el menu Inicio (busca: Rodrigo)"
 
 if (Get-Command claude -ErrorAction SilentlyContinue) { Write-Ok "Claude Code detectado: el asistente usara tu sesion existente" }
 else { Write-Warn2 "Claude Code no esta en el PATH: es la unica IA de la plataforma. Instalalo e inicia sesion (ver docs\GUIA.md)" }
@@ -62,5 +62,5 @@ if ($a -match "^[sS]") {
     Write-Ok "Tarea de inicio automatico creada (solo para tu usuario)"
 }
 Write-Host ""
-Write-Ok "Instalacion completada. Abre 'Rodrigo Investment Management' en el escritorio."
+Write-Ok "Instalacion completada. Abre 'Rodrigo Investment Management' desde el menu Inicio."
 Write-Host "  La primera vez crearas el usuario titular y su contrasena." -ForegroundColor Gray

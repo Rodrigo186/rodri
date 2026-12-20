@@ -10,8 +10,9 @@ if (Test-Path $db) {
     Write-Ok "Copia final de tus datos en $dest"
 }
 Unregister-ScheduledTask -TaskName "RodrigoInvestmentManagement" -Confirm:$false -ErrorAction SilentlyContinue
-$desk = [Environment]::GetFolderPath("Desktop")
-Remove-Item (Join-Path $desk "Rodrigo Investment Management.lnk"), (Join-Path $desk "RIM - Detener.lnk") -ErrorAction SilentlyContinue
+foreach ($desk in @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Programs"))) {
+    Remove-Item (Join-Path $desk "Rodrigo Investment Management.lnk"), (Join-Path $desk "RIM - Detener.lnk") -ErrorAction SilentlyContinue
+}
 Write-Ok "Accesos directos y tarea de inicio eliminados"
 if (Test-Path $RIM_VENV) { Remove-Item $RIM_VENV -Recurse -Force; Write-Ok "Entorno virtual eliminado" }
 $a = Read-Host "  Borrar TAMBIEN tus datos (data\, backups\, logs\)? Escribe BORRAR para confirmar"

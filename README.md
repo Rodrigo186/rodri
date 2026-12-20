@@ -10,7 +10,7 @@ Coste: 0 € (código abierto y fuentes de datos gratuitas). Funciona en `http:/
 ## Inicio rápido (Windows)
 1. Descarga o clona el repositorio en una carpeta propia (p. ej. `C:\RIM`).
 2. Doble clic en `scripts\windows\instalar.bat` (instala Python 3.12 si falta, crea `.venv` y los accesos directos).
-3. Doble clic en el acceso directo **Rodrigo Investment Management** del escritorio y crea tu usuario titular.
+3. Doble clic en **Rodrigo Investment Management** del menú Inicio (busca «Rodrigo») y crea tu usuario titular.
 4. Para probar sin tus datos: `scripts\windows\iniciar-demo.bat` (datos ficticios, puerto 8766).
 
 Guía completa: [docs/GUIA.md](docs/GUIA.md) · Seguridad: [docs/SEGURIDAD.md](docs/SEGURIDAD.md) ·

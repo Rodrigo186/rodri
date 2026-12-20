@@ -17,7 +17,7 @@ Requisitos: Windows 10/11, conexión a Internet para descargar datos públicos. 
    - busca Python ≥ 3.11 (si no está, ofrece instalar Python 3.12 oficial con `winget`, solo para tu usuario);
    - crea un entorno virtual propio `.venv` e instala las dependencias fijadas en `requirements.txt`;
    - crea `data\`, `backups\` y `logs\` dentro de la carpeta del proyecto;
-   - crea dos accesos directos en el escritorio (iniciar y detener);
+   - crea dos accesos directos en el menú Inicio (iniciar y detener; busca «Rodrigo»), nada en el escritorio;
    - opcionalmente, una tarea de Windows para arrancar al iniciar sesión (solo tu usuario).
 3. Abre el acceso directo **Rodrigo Investment Management**. La primera vez creas el usuario titular
    (contraseña de al menos 12 caracteres con letras y números).
@@ -27,7 +27,7 @@ Si Windows bloquea los scripts, los `.bat` ya lanzan PowerShell con `-ExecutionP
 ## 3. Uso diario
 | Acción | Cómo |
 |---|---|
-| Iniciar | Acceso directo del escritorio o `scripts\windows\iniciar.bat` |
+| Iniciar | Menú Inicio → «Rodrigo Investment Management» o `scripts\windows\iniciar.bat` |
 | Detener | Acceso «RIM - Detener» o `scripts\windows\detener.bat` |
 | Demo con datos ficticios | `iniciar-demo.bat` / `detener-demo.bat` (puerto 8766, base de datos aparte) |
 | Diagnóstico | `scripts\windows\diagnostico.bat` o página **Ajustes → Diagnóstico** |
